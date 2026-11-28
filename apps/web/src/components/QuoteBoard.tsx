@@ -1,41 +1,137 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+
 import type { Quote, QuoteGroup } from "../lib/api";
 import { niceLimit } from "../lib/chart";
 import { direction, formatChange, formatNumber, formatPct } from "../lib/format";
-import { STRIP_TICKERS } from "../lib/market";
+import { BOARDS, boardOf, boardQuotes, type BoardKey } from "../lib/market";
+import { Icon } from "./Icon";
 import { QuoteChart, Sparkline } from "./QuoteChart";
 
 const GROUPS: QuoteGroup[] = ["환율", "증시", "금리·원자재"];
+const BOARD_STORE = "quote-board";
 
 interface Selection {
   selected: string | null;
   onSelect: (ticker: string) => void;
 }
 
-/** 주요 지표 띠. 신문 1면 위쪽의 시세 상자처럼 큰 숫자 + 최근 추이선. 누르면 그 지표 그래프로 간다 */
-export function MarketStrip({ quotes, selected, onSelect }: { quotes: Quote[] } & Selection) {
-  const picked = STRIP_TICKERS.flatMap((ticker) => quotes.filter((q) => q.ticker === ticker));
-  const items = picked.length > 0 ? picked : quotes.slice(0, 5);
-  if (items.length === 0) return null;
+/** 마지막으로 본 시세 묶음. 사생활 보호 창처럼 저장소를 못 쓰면 국내로 연다 */
+function savedBoard(): BoardKey {
+  try {
+    const saved = localStorage.getItem(BOARD_STORE);
+    const board = BOARDS.find((b) => b.key === saved);
+    if (board) return board.key;
+  } catch {
+    // 기본값으로 연다
+  }
+  return "kr";
+}
+
+function QuoteCard({ quote }: { quote: Quote }) {
   return (
-    <ul className="strip" aria-label="주요 지표">
-      {items.map((q) => (
-        <li key={q.ticker}>
+    <>
+      <span className="board-name">{quote.name}</span>
+      <span className="board-price">{formatNumber(quote.price, quote.digits)}</span>
+      <span className={`board-change ${direction(quote.change)}`}>
+        {formatChange(quote)} {formatPct(quote)}
+      </span>
+      <Sparkline quote={quote} />
+    </>
+  );
+}
+
+/**
+ * 오늘 시세: 국내·해외·환율·금리·원자재 탭 + 지표 카드(값·등락폭·등락률·최근 추이).
+ * onSelect 가 있으면 카드가 그래프 지표를 고르고(시장 탭), 없으면 누를 때 시장 탭 그래프로 간다(AI 브리핑).
+ * 카드 줄 높이는 묶음을 바꿔도 같아서 아래 내용이 밀리지 않는다.
+ */
+export function QuoteTabs({
+  quotes,
+  selected = null,
+  onSelect,
+}: {
+  quotes: Quote[];
+  selected?: string | null;
+  onSelect?: (ticker: string) => void;
+}) {
+  const [own, setOwn] = useState<BoardKey>(savedBoard);
+  const listRef = useRef<HTMLUListElement>(null);
+  const boards = BOARDS.filter((b) => boardQuotes(quotes, b.key).length > 0);
+  const current = quotes.find((q) => q.ticker === selected);
+  const wanted = onSelect && current ? boardOf(current) : own;
+  const active = boards.find((b) => b.key === wanted) ?? boards[0];
+  const items = active ? boardQuotes(quotes, active.key) : [];
+
+  // 고른 카드가 옆으로 가려져 있으면 그 카드까지만 가로로 민다 (세로 위치는 건드리지 않는다)
+  useEffect(() => {
+    const list = listRef.current;
+    const card = list?.querySelector<HTMLElement>('[aria-pressed="true"]')?.parentElement;
+    if (!list || !card) return;
+    const hidden =
+      card.offsetLeft < list.scrollLeft ||
+      card.offsetLeft + card.offsetWidth > list.scrollLeft + list.clientWidth;
+    if (hidden) list.scrollTo({ left: card.offsetLeft, behavior: "smooth" });
+  }, [selected]);
+
+  if (!active) return null;
+
+  function pick(key: BoardKey) {
+    if (onSelect) {
+      const first = boardQuotes(quotes, key)[0];
+      if (first) onSelect(first.ticker);
+      return;
+    }
+    setOwn(key);
+    try {
+      localStorage.setItem(BOARD_STORE, key);
+    } catch {
+      // 저장하지 못해도 이번 화면은 바뀐다
+    }
+  }
+
+  return (
+    <div className="board">
+      <div className="board-tabs" role="group" aria-label="시세 묶음">
+        {boards.map((b) => (
           <button
+            key={b.key}
             type="button"
-            className="strip-item"
-            aria-pressed={q.ticker === selected}
-            onClick={() => onSelect(q.ticker)}
+            aria-pressed={b.key === active.key}
+            onClick={() => pick(b.key)}
           >
-            <span className="strip-name">{q.name}</span>
-            <span className="strip-price">{formatNumber(q.price, q.digits)}</span>
-            <span className={`strip-change ${direction(q.change)}`}>
-              {formatChange(q)} {formatPct(q)}
-            </span>
-            <Sparkline quote={q} />
+            <Icon name={b.icon} />
+            {b.label}
           </button>
-        </li>
-      ))}
-    </ul>
+        ))}
+      </div>
+      {/* 묶음이 바뀌면 목록을 새로 그려 가로 스크롤을 처음으로 돌린다 */}
+      <ul
+        key={active.key}
+        ref={listRef}
+        className="board-cards"
+        aria-label={`${active.label} 시세`}
+      >
+        {items.map((q) => (
+          <li key={q.ticker}>
+            {onSelect ? (
+              <button
+                type="button"
+                className="board-card"
+                aria-pressed={q.ticker === selected}
+                onClick={() => onSelect(q.ticker)}
+              >
+                <QuoteCard quote={q} />
+              </button>
+            ) : (
+              <Link className="board-card" to={`/market?t=${encodeURIComponent(q.ticker)}`}>
+                <QuoteCard quote={q} />
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

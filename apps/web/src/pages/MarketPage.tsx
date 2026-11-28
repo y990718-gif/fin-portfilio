@@ -3,14 +3,14 @@ import { useSearchParams } from "react-router";
 import { Kicker } from "../components/BriefingView";
 import { Heatmap } from "../components/Heatmap";
 import { IssueBanner } from "../components/IssueBanner";
-import { MarketStrip, QuoteTable } from "../components/QuoteBoard";
+import { QuoteTable, QuoteTabs } from "../components/QuoteBoard";
 import { QuoteChart } from "../components/QuoteChart";
 import { ErrorMessage, Loading } from "../components/Status";
 import { api, useApi } from "../lib/api";
 import { editionDate } from "../lib/format";
 import { defaultTicker } from "../lib/market";
 
-/** 시장 탭: 수집한 숫자만. 지표 띠·흐름 그래프·전체 시세·나스닥 100 히트맵 */
+/** 시장 탭: 수집한 숫자만. 묶음 탭(국내·해외·환율·금리·원자재)·흐름 그래프·전체 시세·나스닥 100 히트맵 */
 export function MarketPage() {
   const state = useApi(api.latestBriefing, "latest");
   const [params, setParams] = useSearchParams();
@@ -38,7 +38,7 @@ export function MarketPage() {
         </p>
       </header>
       <IssueBanner />
-      <MarketStrip quotes={quotes} selected={quote?.ticker ?? null} onSelect={select} />
+      <QuoteTabs quotes={quotes} selected={quote?.ticker ?? null} onSelect={select} />
       <div className="market-grid">
         <section className="panel chart-panel">
           <Kicker icon="stocks" note="그래프를 누르면 날짜별 값">

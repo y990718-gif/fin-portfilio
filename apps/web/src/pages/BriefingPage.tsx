@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 
 import { BriefingView, Kicker } from "../components/BriefingView";
 import { Icon } from "../components/Icon";
-import { MarketBoard, MarketStrip } from "../components/QuoteBoard";
+import { MarketBoard, QuoteTabs } from "../components/QuoteBoard";
 import { ErrorMessage, Loading } from "../components/Status";
 import { api, useApi, type Briefing } from "../lib/api";
 import { defaultTicker } from "../lib/market";
@@ -18,7 +18,7 @@ function DayMarket({ briefing }: { briefing: Briefing }) {
       <Kicker icon="quotes" note="마지막 거래일 기준">
         이날의 시세
       </Kicker>
-      <MarketStrip quotes={briefing.quotes} selected={ticker} onSelect={setPicked} />
+      <QuoteTabs quotes={briefing.quotes} selected={ticker} onSelect={setPicked} />
       <div className="panel">
         <MarketBoard quotes={briefing.quotes} selected={ticker} onSelect={setPicked} />
       </div>
