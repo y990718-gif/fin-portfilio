@@ -1,0 +1,55 @@
+// 화면 아이콘. 이모지 대신 src/assets/icons/ 의 SVG 파일을 쓴다.
+// 모양만 마스크로 쓰고 색은 글자색(currentColor)을 따르므로, 아이콘 색은 CSS color 로 바꾼다.
+// 새 아이콘: 24×24 SVG 를 icons/ 에 넣고 아래 ICONS 에 한 줄 추가한다.
+import alert from "../assets/icons/alert.svg";
+import archive from "../assets/icons/archive.svg";
+import back from "../assets/icons/back.svg";
+import bank from "../assets/icons/bank.svg";
+import bell from "../assets/icons/bell.svg";
+import chevron from "../assets/icons/chevron.svg";
+import external from "../assets/icons/external.svg";
+import fx from "../assets/icons/fx.svg";
+import install from "../assets/icons/install.svg";
+import interview from "../assets/icons/interview.svg";
+import news from "../assets/icons/news.svg";
+import quotes from "../assets/icons/quotes.svg";
+import rates from "../assets/icons/rates.svg";
+import settings from "../assets/icons/settings.svg";
+import stocks from "../assets/icons/stocks.svg";
+import summary from "../assets/icons/summary.svg";
+import term from "../assets/icons/term.svg";
+import today from "../assets/icons/today.svg";
+
+const ICONS = {
+  alert,
+  archive,
+  back,
+  bank,
+  bell,
+  chevron,
+  external,
+  fx,
+  install,
+  interview,
+  news,
+  quotes,
+  rates,
+  settings,
+  stocks,
+  summary,
+  term,
+  today,
+};
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, className }: { name: IconName; className?: string }) {
+  const mask = `url("${ICONS[name]}")`;
+  return (
+    <span
+      className={className ? `icon ${className}` : "icon"}
+      style={{ maskImage: mask, WebkitMaskImage: mask }}
+      aria-hidden="true"
+    />
+  );
+}
