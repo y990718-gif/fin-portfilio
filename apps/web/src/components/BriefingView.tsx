@@ -1,3 +1,5 @@
+// AI 브리핑 한 장: AI 가 썼다는 안내 → 오늘 시세 → 한눈에 → 분야별 한 줄 → 뉴스, 넓은 화면은 오른쪽 공부 카드 단.
+// GPT 요약이 없는 날(fallback)은 헤드라인만 보여 준다. 숫자·링크는 수집값 그대로다.
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 

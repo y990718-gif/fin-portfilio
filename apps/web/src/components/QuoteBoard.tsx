@@ -1,3 +1,5 @@
+// 시세 화면 부품: 오늘 시세 묶음 탭(QuoteTabs), 전체 등락률 막대표(QuoteTable), 시장 탭 본문(MarketBoard).
+// 숫자는 GPT 가 아니라 수집값 그대로 그린다. 등락 색은 한국식(상승 빨강·하락 파랑)이다.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 

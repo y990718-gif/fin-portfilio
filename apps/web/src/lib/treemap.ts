@@ -44,6 +44,7 @@ function layRow<T>(row: Entry<T>[], rect: Rect, out: (Rect & { item: T })[]): Re
   return { x: rect.x, y: rect.y + rowH, w: rect.w, h: rect.h - rowH };
 }
 
+/** items 를 value 에 비례한 넓이로 rect 안에 나눠 놓는다. 0 이하 값은 빼고 큰 값부터 놓는다 */
 export function squarify<T>(
   items: T[],
   value: (item: T) => number,

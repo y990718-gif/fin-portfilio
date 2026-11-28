@@ -1,3 +1,4 @@
+// AI 브리핑 탭(첫 화면): 홈 화면 추가 안내, 이슈 띠, 오늘 브리핑.
 import { BriefingView } from "../components/BriefingView";
 import { InstallGuide } from "../components/InstallGuide";
 import { IssueBanner } from "../components/IssueBanner";

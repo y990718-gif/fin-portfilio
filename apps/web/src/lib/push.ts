@@ -6,6 +6,7 @@ export type PushSupport =
   | "needs-install" // 아이폰 Safari 에서 아직 홈 화면에 추가하지 않음
   | "unsupported";
 
+/** 홈 화면에 추가한 앱으로 열었는지. 아이폰 Safari 는 navigator.standalone 으로 알려 준다. */
 export function isStandalone(): boolean {
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
@@ -13,10 +14,12 @@ export function isStandalone(): boolean {
   );
 }
 
+/** 아이폰·아이패드인지 (userAgent 로 판단). */
 export function isIos(): boolean {
   return /iPhone|iPad|iPod/.test(navigator.userAgent);
 }
 
+/** 이 기기에서 알림을 켤 수 있는지. 아이폰은 홈 화면 앱으로 열지 않았으면 needs-install. */
 export function pushSupport(): PushSupport {
   const capable =
     "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -25,6 +28,7 @@ export function pushSupport(): PushSupport {
   return "unsupported";
 }
 
+/** 알림을 받는 서비스 워커(/sw.js)를 등록한다. 실패해도 화면은 그대로 쓸 수 있다. */
 export function registerServiceWorker(): void {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch((error) => {
@@ -37,6 +41,7 @@ async function registration(): Promise<ServiceWorkerRegistration> {
   return navigator.serviceWorker.ready;
 }
 
+/** 이 기기에 이미 켜 둔 알림 구독. 알림을 못 쓰는 환경이면 null. */
 export async function currentSubscription(): Promise<PushSubscription | null> {
   if (pushSupport() !== "supported") return null;
   return (await registration()).pushManager.getSubscription();
@@ -73,6 +78,7 @@ export async function enablePush(): Promise<PushSubscription> {
   return subscription;
 }
 
+/** 서버에서 이 기기 등록을 지운 뒤 브라우저 구독도 끊는다. */
 export async function disablePush(subscription: PushSubscription): Promise<void> {
   await request("/api/push/unsubscribe", {
     method: "POST",
@@ -81,6 +87,7 @@ export async function disablePush(subscription: PushSubscription): Promise<void>
   await subscription.unsubscribe();
 }
 
+/** 이 기기에만 시험 알림을 보낸다. 결과: "sent" | "gone"(등록이 끊김) | "failed". */
 export async function sendTestPush(subscription: PushSubscription): Promise<string> {
   const { result } = await request<{ result: string }>("/api/push/test", {
     method: "POST",

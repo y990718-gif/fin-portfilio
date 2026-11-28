@@ -1,3 +1,4 @@
+// 지난 브리핑 탭: 코스피 막대 달력, 날짜로 찾기, 달별 목록을 20개씩 이어 불러오기(무한 스크롤).
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -114,6 +115,7 @@ function useBriefingPages() {
   return { items, done, loading, error, more };
 }
 
+/** 지난 브리핑 탭: 코스피 등락 막대, 날짜로 찾기, 달별 목록(무한 스크롤) */
 export function HistoryPage() {
   const range = useApi(api.briefingRange, "range");
   const chart = useApi(() => api.briefings(60), "history-chart");
@@ -127,6 +129,7 @@ export function HistoryPage() {
   useEffect(() => {
     const el = sentinel.current;
     if (!el || done) return;
+    // 목록 끝에 닿기 400px 전에 미리 다음 쪽을 부른다
     const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && more(), {
       rootMargin: "400px",
     });

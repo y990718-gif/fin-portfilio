@@ -63,6 +63,7 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
+/** 아이콘 하나. 장식용이라 화면 읽기 프로그램에서는 숨긴다(aria-hidden) */
 export function Icon({ name, className }: { name: IconName; className?: string }) {
   const mask = `url("${ICONS[name]}")`;
   return (

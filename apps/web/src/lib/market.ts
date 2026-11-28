@@ -1,3 +1,4 @@
+// 시세 지표 묶기: 오늘 시세 탭(국내·해외·환율·금리·원자재)에 넣을 지표와 처음 그래프로 보여 줄 지표.
 import type { IconName } from "../components/Icon";
 import type { Quote } from "./api";
 
@@ -37,6 +38,7 @@ export function boardQuotes(quotes: Quote[], key: BoardKey): Quote[] {
   return [...listed, ...extra];
 }
 
+/** 지표가 들어갈 시세 묶음. BOARDS 에 없는 지표는 수집 그룹·티커로 정한다 */
 export function boardOf(quote: Quote): BoardKey {
   return BOARDS.find((b) => b.tickers.includes(quote.ticker))?.key ?? fallbackBoard(quote);
 }

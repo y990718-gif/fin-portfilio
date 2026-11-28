@@ -9,6 +9,7 @@ import { Icon } from "./Icon";
 const ALERT_HOURS = 24;
 const EVENT_DAYS = 2;
 
+/** 위쪽 알림 띠. 보여 줄 긴급 이슈·일정이 없으면 아무것도 그리지 않는다 */
 export function IssueBanner() {
   const alerts = useApi(() => api.alerts(3), "banner-alerts");
   const events = useApi(() => api.events(EVENT_DAYS), "banner-events");

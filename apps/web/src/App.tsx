@@ -1,3 +1,4 @@
+// 앱 뼈대: 위쪽 막대(로고·PC 메뉴·테마 버튼), 탭별 화면 주소, 휴대폰·태블릿용 아래 탭 막대.
 import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router";
 
 import mark from "./assets/brand/mark.svg";

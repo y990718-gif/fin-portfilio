@@ -1,3 +1,5 @@
+// 나스닥 100 히트맵: 업종 → 종목 순으로 칸을 나누고(넓이 = 시가총액) 등락률로 칠한다.
+// 히트맵만 미국식 색(상승 초록·하락 빨강)이고, 고른 종목·오른/내린 종목·숫자표를 함께 둔다.
 import { useMemo, useState, type PointerEvent } from "react";
 
 import { api, useApi, type MarketMapItem } from "../lib/api";
@@ -98,11 +100,13 @@ function Movers({ title, items }: { title: string; items: MarketMapItem[] }) {
   );
 }
 
+/** 나스닥 100 히트맵 패널. 칸을 누르면 그 종목 정보를 아래(넓은 PC 는 옆 단)에 보여 주고, 표로도 볼 수 있다 */
 export function Heatmap() {
   const state = useApi(api.heatmap, "heatmap");
   const [ref, width] = useWidth<HTMLDivElement>();
   const [picked, setPicked] = useState<string | null>(null);
   const data = state.status === "ready" ? state.data : null;
+  // 768px 부터(태블릿·PC)는 가로로 긴 판, 휴대폰은 세로로 긴 판으로 그려 칸이 너무 납작해지지 않게 한다
   const height =
     width >= 768
       ? Math.round(Math.min(640, Math.max(420, width * 0.56)))

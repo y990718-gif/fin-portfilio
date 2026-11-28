@@ -1,3 +1,4 @@
+// 지난 브리핑 한 장(/briefings/:date): AI 브리핑과 그날 쓴 시세(묶음 탭·그래프·표).
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
@@ -26,6 +27,7 @@ function DayMarket({ briefing }: { briefing: Briefing }) {
   );
 }
 
+/** 지난 브리핑 한 장(/briefings/:date)과 그날의 시세. 없는 날짜면 없다고 알린다 */
 export function BriefingPage() {
   const { date = "" } = useParams();
   const state = useApi(() => api.briefing(date), date);

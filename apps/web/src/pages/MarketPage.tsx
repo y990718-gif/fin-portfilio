@@ -1,3 +1,4 @@
+// 시장 탭: 수집한 숫자만 보여 준다. 고른 지표는 주소(?t=)에 남겨 새로고침·공유해도 그대로다.
 import { useSearchParams } from "react-router";
 
 import { Kicker } from "../components/BriefingView";
