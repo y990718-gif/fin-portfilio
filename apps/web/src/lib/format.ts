@@ -14,15 +14,46 @@ export function formatNumber(value: number, digits: number): string {
   });
 }
 
+/** 전일 대비 → "▲0.82" */
 export function formatChange(quote: Quote): string {
   const arrow = { up: "▲", down: "▼", flat: "–" }[direction(quote.change)];
-  const pct = `${quote.change_pct >= 0 ? "+" : ""}${quote.change_pct.toFixed(2)}%`;
-  return `${arrow}${formatNumber(Math.abs(quote.change), quote.digits)} (${pct})`;
+  return `${arrow}${formatNumber(Math.abs(quote.change), quote.digits)}`;
 }
 
-/** "2026-10-27" → "10월 27일 (화)" */
-export function shortDate(date: string): string {
+/** 등락률 → "+0.06%" */
+export function formatPct(quote: Quote): string {
+  return `${quote.change_pct >= 0 ? "+" : ""}${quote.change_pct.toFixed(2)}%`;
+}
+
+/** "2026-10-27" → { year: 2026, month: 10, day: 27, weekday: "화" } */
+export function dateParts(date: string) {
   const [year, month, day] = date.split("-").map(Number);
   const weekday = "일월화수목금토"[new Date(year, month - 1, day).getDay()];
-  return `${month}월 ${day}일 (${weekday})`;
+  return { year, month, day, weekday };
+}
+
+/** "2026-11-27" → "11월 27일 금요일" */
+export function editionDate(date: string): string {
+  const { month, day, weekday } = dateParts(date);
+  return `${month}월 ${day}일 ${weekday}요일`;
+}
+
+/** 브리핑을 만든 시각(UTC ISO) → "오전 7:30" (한국 시간) */
+export function publishedTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("ko-KR", {
+    timeZone: "Asia/Seoul",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+/** 오늘 날짜(한국 시간) → "2026년 11월 28일 토요일". 제호 위 날짜 줄에 쓴다 */
+export function todayLine(now = new Date()): string {
+  return now.toLocaleDateString("ko-KR", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+  });
 }

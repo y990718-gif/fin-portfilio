@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>아침 경제 브리핑</title>
     <meta name="description" content="매일 아침 경제 뉴스·증시·환율을 5분 안에" />
-    <meta name="theme-color" content="#1e3a8a" />
+    <meta name="theme-color" content="#f1ece1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#13120f" media="(prefers-color-scheme: dark)" />
     <!-- 아이폰 홈 화면 앱 설정 -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="아침 브리핑" />
@@ -13,6 +14,13 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- 글꼴: 제목 명조(Noto Serif KR), 본문(IBM Plex Sans KR), 숫자(IBM Plex Mono). 못 받으면 기기 글꼴로 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@500;600;700;800;900&display=swap"
+    />
   </head>
   <body>
     <div id="root"></div>

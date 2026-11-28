@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router";
 
 import { BriefingView } from "../components/BriefingView";
+import { Icon } from "../components/Icon";
 import { ErrorMessage, Loading } from "../components/Status";
 import { api, useApi } from "../lib/api";
 
@@ -10,7 +11,8 @@ export function BriefingPage() {
   return (
     <>
       <Link to="/briefings" className="back">
-        ← 지난 브리핑
+        <Icon name="back" />
+        지난 브리핑
       </Link>
       {state.status === "loading" && <Loading />}
       {state.status === "error" && (

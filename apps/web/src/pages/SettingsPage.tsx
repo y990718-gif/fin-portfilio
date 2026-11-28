@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { Icon } from "../components/Icon";
 import { InstallGuide } from "../components/InstallGuide";
 import {
   currentSubscription,
@@ -39,14 +40,22 @@ export function SettingsPage() {
 
   return (
     <>
-      <header className="page-header">
+      <header className="page-title">
         <h1>설정</h1>
       </header>
 
       {support === "needs-install" && <InstallGuide />}
 
-      <section className="card">
-        <h2>🔔 아침 알림</h2>
+      <section className="setting">
+        <h2 className="kicker">
+          <Icon name="bell" />
+          아침 알림
+        </h2>
+        {support === "needs-install" && (
+          <p className="muted">
+            홈 화면에 추가한 앱에서 알림을 켤 수 있어요. 위 안내를 따라 주세요.
+          </p>
+        )}
         {support === "unsupported" && (
           <p className="muted">
             이 브라우저는 알림을 지원하지 않아요. 아이폰은 Safari 에서 열어 주세요.
