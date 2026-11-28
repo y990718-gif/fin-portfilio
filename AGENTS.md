@@ -108,6 +108,14 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 5. 이미 쌓인 브리핑에도 채우려면 `summarize.write_extras`(저장된 내용만 읽혀 만드는 요약)에 같은 항목을 넣고,
    배포 뒤 서버에서 `morning-brief backfill --dry-run --limit 1` 로 확인한 다음 `backfill` 을 돌립니다(GPT 요금이 듭니다).
 
+### 데이터 구조
+
+MongoDB `morning_brief` DB 의 컬렉션 목록과 각 문서를 구분하는 키는 `apps/api/src/morning_brief/db.py` 맨 위에 있습니다.
+
+- 필드 **추가**는 괜찮습니다. 이미 쌓인 옛 문서에는 새 필드가 없으니 읽는 쪽(API·화면)에서 없을 때를 처리합니다.
+- 컬렉션·필드 **이름 바꾸기와 지우기**는 먼저 확인받습니다 (아래 "먼저 확인받을 것").
+- 새 컬렉션을 만들면 `db.ensure_indexes`에 중복 방지 인덱스를 넣고 `db.py` 맨 위 목록에 한 줄 적습니다.
+
 ### 시세 지표를 추가할 때
 
 1. `collect/market.py`의 `TICKERS`에 (그룹, 이름, 야후 티커, 소수점)을 넣습니다.
