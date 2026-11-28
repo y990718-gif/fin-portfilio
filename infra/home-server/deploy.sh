@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 홈서버 배포: origin/main 의 최신 커밋으로 맞추고 의존성 설치·웹 빌드 후 서비스를 재시작한다.
+# 홈서버 배포: origin/main 의 최신 커밋으로 맞추고 의존성 설치·웹 빌드 후 서비스를 재시작하고 앞단(Caddy) 설정을 반영한다.
 # 컨테이너 안에서 root 로 실행한다: GitHub Actions(배포 워크플로)가 sudo 래퍼로 부르거나, 직접
 # `bash /opt/morning-brief/infra/home-server/deploy.sh`.
 #
@@ -37,6 +37,16 @@ main() {
   echo "[deploy] 서비스 재시작"
   systemctl restart morning-brief-api morning-brief-worker
 
+  # 앞단 Caddy: 레포의 Caddyfile 을 검사한 뒤 넣고 다시 불러온다. Funnel 은 Caddy(8080)를 보므로 없으면 배포 실패
+  echo "[deploy] Caddy 설정 반영"
+  if ! command -v caddy >/dev/null; then
+    echo "[deploy] caddy 가 없습니다. infra/home-server/README.md '처음 한 번 1. 도구 설치' 대로 설치하세요" >&2
+    return 1
+  fi
+  caddy validate --config "$app_dir/infra/home-server/Caddyfile" --adapter caddyfile >/dev/null
+  install -m 644 -o root -g root "$app_dir/infra/home-server/Caddyfile" /etc/caddy/Caddyfile
+  systemctl reload-or-restart caddy
+
   local healthy=false
   for _ in $(seq 1 30); do
     if curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then
@@ -49,11 +59,16 @@ main() {
     echo "[deploy] API 가 30초 안에 응답하지 않습니다: journalctl -u morning-brief-api -n 50" >&2
     return 1
   fi
+  # 바깥 요청이 실제로 지나가는 길(Caddy → API)로 한 번 더 확인
+  if ! curl -fsS http://127.0.0.1:8080/api/health >/dev/null || ! curl -fsS -o /dev/null http://127.0.0.1:8080/; then
+    echo "[deploy] Caddy(127.0.0.1:8080)를 거친 응답이 없습니다: journalctl -u caddy -n 50" >&2
+    return 1
+  fi
   if ! systemctl is-active --quiet morning-brief-worker; then
     echo "[deploy] 워커가 실행 중이 아닙니다: journalctl -u morning-brief-worker -n 50" >&2
     return 1
   fi
-  echo "[deploy] 완료: API 응답과 워커 실행 확인"
+  echo "[deploy] 완료: API·Caddy 응답과 워커 실행 확인"
   journalctl -u morning-brief-worker -n 3 --no-pager || true
 }
 
