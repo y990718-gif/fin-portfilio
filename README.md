@@ -56,7 +56,8 @@ iOS 16.4 이상이 필요합니다.
 | `apps/api` | 수집 · GPT 요약 · DB 저장 · API · 알림 (Python, FastAPI) |
 | `apps/web` | 앱 화면 (React) |
 | `infra/home-server` | 서버 컨테이너 설치·배포·운영 방법 |
-| `AGENTS.md` | Claude Code 같은 AI가 따르는 작업 규칙 |
+| `AGENTS.md` · `CLAUDE.md` · `.claude/` | Claude Code 같은 AI가 따르는 작업 규칙과 권한 |
+| `PLAN.md` | 기획서 (배경·기능·구조·앞으로 할 일) |
 
 ## 바꾸고 싶을 때
 
@@ -67,7 +68,8 @@ Claude Code에게 하고 싶은 것을 그대로 말하면 됩니다. 어느 파
 - "요약에 '오늘의 은행주' 항목을 넣어 줘"
 - "앱 색을 초록색 계열로 바꿔 줘"
 
-바꾼 뒤에는 Claude Code가 `pnpm check`로 검사하고 브랜치에 커밋해 PR을 올립니다. PR 검사가 통과해 `main`에 머지되면 GitHub Actions가 서버에 자동으로 배포합니다.
+바꾼 뒤에는 Claude Code가 `pnpm check`로 검사하고, 화면을 바꿨다면 휴대폰·태블릿·PC 폭에서 확인한 뒤 브랜치에 커밋해 PR을 올립니다.
+PR 검사가 통과해 `main`에 머지되면 서버에 배포됩니다. (자동 배포 러너를 등록하기 전까지는 머지 뒤 가원이 배포합니다.)
 
 ## 내 컴퓨터에서 실행해 보기 (선택)
 
