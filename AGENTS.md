@@ -74,7 +74,7 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 | `apps/web/src/components/Icon.tsx` · `src/assets/` | 직접 그린 SVG 아이콘(`icons/`)과 로고(`brand/mark.svg`) |
 | `apps/web/src/pages/` | 오늘 · 지난 브리핑 · 설정 화면 |
 | `apps/web/src/styles.css` | 색·글꼴·간격. 맨 위 변수만 바꾸면 전체에 반영. 좁은 화면의 섹션 순서는 `order` |
-| `infra/home-server/` | 서버 컨테이너 설치·배포·운영 방법 |
+| `infra/home-server/` | 서버 컨테이너 설치·배포·운영 방법. `Caddyfile` 은 앞단(압축·보안 헤더·털기 주소 404, 화면 직접 서빙) |
 
 ### 브리핑에 항목을 추가할 때
 
