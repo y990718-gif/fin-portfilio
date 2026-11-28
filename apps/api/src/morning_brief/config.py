@@ -35,6 +35,16 @@ class Settings:
     # 빌드된 웹(apps/web/dist) 경로. 있으면 API 서버가 웹 화면도 함께 서빙한다.
     # 서버에서는 systemd 서비스 파일이 넣으므로 env 파일에는 적지 않는다 (infra/home-server).
     web_dist: str | None
+    # 뉴스 대표 이미지를 둘 오브젝트 스토리지(Garage, S3 호환). 비어 있으면 이미지 없이 만든다
+    s3_endpoint: str | None
+    s3_access_key: str | None
+    s3_secret_key: str | None
+    s3_bucket: str
+    s3_region: str
+
+    @property
+    def images_enabled(self) -> bool:
+        return bool(self.s3_endpoint and self.s3_access_key and self.s3_secret_key)
 
     @property
     def push_enabled(self) -> bool:
@@ -59,6 +69,11 @@ def load_settings() -> Settings:
         notion_token=_env("NOTION_TOKEN"),
         notion_database_id=_env("NOTION_DATABASE_ID"),
         web_dist=_env("WEB_DIST"),
+        s3_endpoint=_env("S3_ENDPOINT"),
+        s3_access_key=_env("S3_ACCESS_KEY"),
+        s3_secret_key=_env("S3_SECRET_KEY"),
+        s3_bucket=_env("S3_BUCKET", "news-images"),
+        s3_region=_env("S3_REGION", "garage"),
     )
 
 
