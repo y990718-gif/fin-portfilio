@@ -11,7 +11,8 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 
 - 저장소: https://github.com/y990718-gif/fin-portfilio (레포 이름의 철자는 `portfilio`가 맞습니다)
 - 구조: 모노레포. `apps/api`(Python·FastAPI) + `apps/web`(React PWA)
-- 실행: 홈서버 LXD 컨테이너 `fin-brief`의 워커가 평일 07:30 KST(`BRIEF_CRON`)에 브리핑을 만들고 알림을 보냅니다
+- 실행: 홈서버 LXD 컨테이너 `fin-brief`의 워커가 평일 07:30 KST(`BRIEF_CRON`)에 브리핑을 만들고 알림을 보냅니다.
+  같은 워커가 매일 08:00(`REMIND_CRON`)에 내일 일정을, 07~23시 매시(`WATCH_CRON`)에 긴급 이슈를 알립니다
 - 배포: `main`에 머지되면 GitHub Actions가 그 컨테이너에 자동으로 배포합니다 (`infra/home-server/`)
 - 데이터: MongoDB Atlas `morning_brief` DB
 
@@ -65,15 +66,19 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 | `apps/api/src/morning_brief/summarize.py` | GPT 요약. 말투·규칙은 `SYSTEM_PROMPT`, 항목은 `BriefingDraft`(키워드·한 줄 결론·뉴스 분류 포함) |
 | `apps/api/src/morning_brief/images.py` | 뉴스 대표 사진을 받아 640px WebP 로 줄여 서버 컨테이너 안 Garage(`127.0.0.1:3900`)에 저장, `/api/images/` 로 내보냄 |
 | `apps/api/src/morning_brief/backfill.py` | 지난 브리핑에 나중에 생긴 항목(키워드·결론·분류·사진)을 채우는 `morning-brief backfill` |
-| `apps/api/src/morning_brief/pipeline.py` | 한 번 실행: 수집 → 요약 → DB 저장 → 알림(·Notion) |
+| `apps/api/src/morning_brief/collect/heatmap.py` | 나스닥 100 히트맵 (Nasdaq 공식 API: 시가총액·등락률·업종) |
+| `apps/api/src/morning_brief/collect/events.py` | 일정. `FOMC_DECISION_DAYS`·`BOK_DECISION_DAYS`(공식 일정표를 옮겨 적음, 새해 일정이 나오면 이어 적기), 실적 챙길 기업은 `WATCHLIST` |
+| `apps/api/src/morning_brief/issues.py` | 내일 일정 알림(`remind_tomorrow`)과 긴급 이슈 감시(`run_watch`, 고르는 기준은 `WATCH_PROMPT`) |
+| `apps/api/src/morning_brief/pipeline.py` | 한 번 실행: 수집(시세·뉴스·히트맵·일정) → 요약 → DB 저장 → 알림(·Notion) |
 | `apps/api/src/morning_brief/store.py` · `db.py` | MongoDB 읽기·쓰기, 컬렉션과 인덱스 |
 | `apps/api/src/morning_brief/api/routes.py` | 앱이 부르는 API (`/api/...`) |
-| `apps/api/src/morning_brief/push.py` · `worker.py` | 아이폰 알림 발송, 평일 아침 예약 실행 |
+| `apps/api/src/morning_brief/push.py` · `worker.py` | 아이폰 알림 발송, 예약 실행(브리핑·일정 알림·긴급 이슈 감시) |
 | `apps/api/src/morning_brief/notion.py` | (선택) Notion 게시. `NOTION_*` 값이 있을 때만 |
-| `apps/web/src/components/BriefingView.tsx` | 브리핑 화면 구성. 넓은 화면은 기사 단(`front-main`)·오른쪽 단(`front-rail`) 2단 |
+| `apps/web/src/components/BriefingView.tsx` | AI 브리핑 화면. 한눈에 → 분야별 한 줄(결론 + 관련 시세, 근거는 접기) → 뉴스, 넓은 화면은 오른쪽에 공부 카드 단 |
+| `apps/web/src/components/Heatmap.tsx` · `lib/treemap.ts` | 나스닥 100 히트맵 (칸 넓이 = 시가총액, 색 = 등락률, 한국식 상승 빨강·하락 파랑) |
 | `apps/web/src/components/Icon.tsx` · `src/assets/` | 직접 그린 SVG 아이콘(`icons/`)과 로고(`brand/mark.svg`) |
-| `apps/web/src/pages/` | 오늘 · 지난 브리핑 · 설정 화면 |
-| `apps/web/src/styles.css` | 색·글꼴·간격. 맨 위 변수만 바꾸면 전체에 반영. 좁은 화면의 섹션 순서는 `order` |
+| `apps/web/src/pages/` | 탭: AI 브리핑(`TodayPage`) · 시장 · 이슈·일정 · 지난 브리핑(무한 스크롤·날짜로 찾기) · 설정 |
+| `apps/web/src/styles.css` | 색·글꼴·간격. 맨 위 변수만 바꾸면 전체에 반영 (히트맵 색은 `--hm-*`) |
 | `infra/home-server/` | 서버 컨테이너 설치·배포·운영 방법. `Caddyfile` 은 앞단(압축·보안 헤더·털기 주소 404, 화면 직접 서빙) |
 
 ### 브리핑에 항목을 추가할 때
@@ -81,7 +86,7 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 1. `summarize.py`의 `BriefingDraft`에 필드를 추가합니다. `Field(description=...)`이 곧 GPT에게 주는 지시입니다.
 2. `apps/web/src/lib/api.ts`의 `BriefingContent`에 같은 이름으로 추가합니다. **이미 쌓인 옛 브리핑에는 이 필드가 없으므로** `?`로 두고, 화면에서 없을 때를 처리합니다.
 3. `BriefingView.tsx`에 섹션(`Kicker` + 아이콘)을, `markdown.py`(Notion용)에 같은 내용을 추가합니다.
-   좁은 화면에서 몇 번째에 보일지는 `styles.css`의 `order`로 정합니다.
+   AI 가 쓴 글은 AI 브리핑 탭에, 수집한 숫자는 시장 탭에 둡니다.
 4. `apps/api/tests/test_summarize.py`의 `_draft()`에 값을 넣고 `pnpm check`로 검사합니다.
 5. 이미 쌓인 브리핑에도 채우려면 `summarize.write_extras`(저장된 내용만 읽혀 만드는 요약)에 같은 항목을 넣고,
    배포 뒤 서버에서 `morning-brief backfill --dry-run --limit 1` 로 확인한 다음 `backfill` 을 돌립니다(GPT 요금이 듭니다).
@@ -93,7 +98,7 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 - `infra/`, `.github/workflows/`, `.claude/settings.json`
 - **`deploy.yml`에 `pull_request` 트리거를 넣는 것은 금지**입니다. 공개 레포라 fork PR 코드가 집 서버에서 돌게 됩니다. 외부인 PR의 워크플로 실행 승인 요청도 가원에게 먼저 보여 줍니다.
 - 새 라이브러리 추가. 추가할 때는 `uv add`(apps/api) 또는 `pnpm --filter web add`로 하고 lock 파일을 같이 커밋합니다.
-- GPT 모델(`OPENAI_MODEL`)이나 브리핑 시각(`BRIEF_CRON`) 변경. 서버 env 값(`/etc/morning-brief/app.env`)이라 바꾼 뒤 서비스를 다시 시작해야 합니다.
+- GPT 모델(`OPENAI_MODEL`)이나 예약 시각(`BRIEF_CRON`·`REMIND_CRON`·`WATCH_CRON`) 변경. 긴급 이슈 기준(`WATCH_PROMPT`)을 느슨하게 바꾸는 것도 알림이 쏟아질 수 있어 먼저 확인받습니다. 서버 env 값(`/etc/morning-brief/app.env`)이라 바꾼 뒤 서비스를 다시 시작해야 합니다.
 
 ## 개발 규칙
 
@@ -102,10 +107,11 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
   그래프·표처럼 따로 떨어진 것만 흰 패널에 올리고, 줄글은 바탕에 바로 둡니다. 색은 `styles.css` 맨 위 토큰만 쓰고,
   라이트·다크 값을 함께 고칩니다(다크 값은 두 블록에 똑같이). 상승·하락 색을 바꾸면 색약 대비를 다시 확인합니다.
 - **숫자는 AI가 만들지 않는다**: 시세 표는 코드가 직접 그립니다(`QuoteBoard.tsx`, `markdown.quote_line`). GPT에게는 제공한 숫자만 쓰도록 지시합니다.
+- **날짜도 AI가 만들지 않는다**: FOMC·금통위는 공식 일정표, 실적 발표일은 Yahoo Finance 예정일을 씁니다. GPT 는 긴급 이슈를 고르기만 합니다.
 - **링크도 AI가 만들지 않는다**: GPT는 기사 번호(`article_id`)만 고르고, 코드가 실제 링크를 붙입니다(`summarize.attach_links`).
 - **일부가 실패해도 브리핑은 나온다**: 시세·뉴스 출처 하나가 실패하면 건너뜁니다. GPT가 실패하면 `status: "fallback"`으로 시세와 헤드라인만 저장합니다.
 - **Python은 uv가 따로 설치한다**: Mac 기본 Python(3.9)과 상관없습니다. `pip`·`python3`로 직접 설치하지 말고 `pnpm` 스크립트나 `uv`를 씁니다.
-- 시각은 한국 시간(KST)입니다. `BRIEF_CRON`의 요일은 `mon-fri`처럼 영문으로 씁니다(숫자는 거부됩니다).
+- 시각은 한국 시간(KST)입니다. 예약(`*_CRON`)의 요일은 `mon-fri`처럼 영문으로 씁니다(숫자는 거부됩니다).
 - 시세 등락 색은 한국 관례대로 상승 빨강, 하락 파랑입니다.
 - 주석과 로그 메시지는 기존 코드처럼 한국어로 짧게 씁니다.
 
