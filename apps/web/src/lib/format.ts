@@ -25,11 +25,29 @@ export function formatPct(quote: Quote): string {
   return `${quote.change_pct >= 0 ? "+" : ""}${quote.change_pct.toFixed(2)}%`;
 }
 
+/** 등락률만 있을 때 → "▼6.16%" */
+export function formatPctArrow(pct: number): string {
+  const arrow = { up: "▲", down: "▼", flat: "–" }[direction(pct)];
+  return `${arrow}${Math.abs(pct).toFixed(2)}%`;
+}
+
+/** "2026-10-27" → "10.27". 그래프 가로축 글자 */
+export function axisDate(date: string): string {
+  const [, month, day] = date.split("-");
+  return `${Number(month)}.${day}`;
+}
+
 /** "2026-10-27" → { year: 2026, month: 10, day: 27, weekday: "화" } */
 export function dateParts(date: string) {
   const [year, month, day] = date.split("-").map(Number);
   const weekday = "일월화수목금토"[new Date(year, month - 1, day).getDay()];
   return { year, month, day, weekday };
+}
+
+/** "2026-10-27" → "10월 27일 (화)" */
+export function shortDate(date: string): string {
+  const { month, day, weekday } = dateParts(date);
+  return `${month}월 ${day}일 (${weekday})`;
 }
 
 /** "2026-11-27" → "11월 27일 금요일" */

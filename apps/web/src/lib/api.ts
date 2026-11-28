@@ -51,6 +51,8 @@ export interface BriefingSummary {
   title: string;
   status: "ok" | "fallback";
   headline: string | null;
+  /** 그날의 코스피·원/달러 등락률. 이 필드가 생기기 전 서버라면 없을 수 있다 */
+  market?: { ticker: string; name: string; change_pct: number }[];
 }
 
 export class ApiError extends Error {
@@ -74,10 +76,24 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+// 지표별 시세 기록(최근 60거래일). 지표 띠와 그래프가 같은 지표를 함께 쓰므로 한 번만 받는다
+const historyCache = new Map<string, Promise<Quote[]>>();
+
+function quoteHistory(ticker: string): Promise<Quote[]> {
+  let pending = historyCache.get(ticker);
+  if (!pending) {
+    pending = request<Quote[]>(`/api/quotes/${encodeURIComponent(ticker)}/history?days=60`);
+    pending.catch(() => historyCache.delete(ticker));
+    historyCache.set(ticker, pending);
+  }
+  return pending;
+}
+
 export const api = {
   latestBriefing: () => request<Briefing>("/api/briefings/latest"),
   briefing: (date: string) => request<Briefing>(`/api/briefings/${date}`),
   briefings: (limit = 60) => request<BriefingSummary[]>(`/api/briefings?limit=${limit}`),
+  quoteHistory,
 };
 
 type State<T> =

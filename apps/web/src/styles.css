@@ -45,8 +45,8 @@
     --notice: rgb(255 216 74 / 0.1);
     --index-red: #e0675b;
     --index-blue: rgb(130 165 240 / 0.16);
-    --up: #ff6161;
-    --down: #75a2ff;
+    --up: #ec4f4f;
+    --down: #6590ee;
   }
 }
 
@@ -239,18 +239,55 @@ a {
   display: none;
 }
 
-.strip-item {
+.strip > li {
   flex: 0 0 40%;
   display: flex;
-  flex-direction: column;
-  padding: 10px 12px 11px;
-  border-left: 1px solid var(--hair);
   scroll-snap-align: start;
 }
 
-.strip-item:first-child {
+.strip-item {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 10px 12px 8px;
+  border: 0;
+  border-left: 1px solid var(--hair);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.strip > li:first-child .strip-item {
   padding-left: 0;
   border-left: 0;
+}
+
+/* 지금 그래프로 보고 있는 지표 */
+.strip-item[aria-pressed="true"] {
+  box-shadow: inset 0 3px 0 var(--ink);
+}
+
+.spark {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin-top: 6px;
+}
+
+.spark svg {
+  display: block;
+  overflow: visible;
+}
+
+.spark-line {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .strip-name {
@@ -575,14 +612,91 @@ a {
   font-weight: 600;
 }
 
-.quote-table tbody tr:not(.quote-group) {
-  border-bottom: 1px dotted var(--hair);
+.quote-table .sub {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 400;
 }
 
-/* 아주 좁은 화면(아이폰 SE 1세대 등)에서는 전일 대비 칸을 뺀다 */
+.quote-table tbody tr:not(.quote-group) {
+  border-bottom: 1px dotted var(--hair);
+  cursor: pointer;
+}
+
+.quote-table tr.is-selected {
+  background: var(--paper-deep);
+}
+
+.quote-table tr.is-selected th[scope="row"] {
+  box-shadow: inset 3px 0 0 var(--ink);
+  padding-left: 8px;
+}
+
+.row-pick {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.is-selected .row-pick {
+  font-weight: 700;
+}
+
+/* 등락률 막대: 가운데 세로선이 0 */
+.quote-table .bar-cell {
+  width: 32%;
+  padding-left: 14px;
+}
+
+.bar-scale {
+  display: flex;
+  justify-content: space-between;
+  padding-left: 4px;
+  font-family: var(--mono);
+  font-weight: 500;
+}
+
+.pct-bar {
+  position: relative;
+  display: block;
+  height: 9px;
+}
+
+.pct-bar::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: 50%;
+  width: 1px;
+  background: var(--hair);
+}
+
+.pct-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  background: currentColor;
+}
+
+.pct-fill.up {
+  border-radius: 0 3px 3px 0;
+}
+
+.pct-fill.down {
+  border-radius: 3px 0 0 3px;
+}
+
+/* 아주 좁은 화면(아이폰 SE 1세대 등)에서는 막대 칸을 뺀다 */
 @media (max-width: 359px) {
-  .quote-table thead th:nth-child(3),
-  .quote-table td:nth-of-type(2) {
+  .quote-table .bar-head,
+  .quote-table .bar-cell {
     display: none;
   }
 }
@@ -1087,4 +1201,309 @@ button:disabled {
   border-top: 3px double var(--ink);
   color: var(--ink-faint);
   font-size: 0.74rem;
+}
+
+/* ── 그래프 ─────────────────────────── */
+.chart {
+  margin: 0 0 18px;
+}
+
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-bottom: 8px;
+}
+
+.chart-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.chart-value {
+  font-family: var(--mono);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.chart-change {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+}
+
+.chart-period {
+  flex-basis: 100%;
+  color: var(--ink-faint);
+  font-size: 0.74rem;
+}
+
+.chart-period b {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.chart-plot,
+.calendar-plot {
+  position: relative;
+  touch-action: pan-y;
+  outline-offset: 4px;
+}
+
+.chart-plot {
+  height: 200px;
+}
+
+.chart-plot svg,
+.calendar-plot svg {
+  display: block;
+  overflow: visible;
+}
+
+.chart-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink-faint);
+  font-size: 0.85rem;
+}
+
+.grid {
+  stroke: var(--hair);
+  stroke-width: 1;
+}
+
+.baseline {
+  stroke: var(--ink);
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+}
+
+.axis {
+  fill: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-area {
+  fill: var(--ink);
+  fill-opacity: 0.06;
+}
+
+.crosshair {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+}
+
+/* 점: 종이색 테두리로 선 위에서도 또렷하게 */
+.chart-dot,
+.spark-dot {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.chart-dot.up,
+.spark-dot.up,
+.bar.up {
+  fill: var(--up);
+}
+
+.chart-dot.down,
+.spark-dot.down,
+.bar.down {
+  fill: var(--down);
+}
+
+.chart-dot.flat,
+.spark-dot.flat,
+.bar.flat {
+  fill: var(--ink-faint);
+}
+
+/* 툴팁은 포인터를 가로채지 않아 그래프 위에서 깜빡이지 않는다 */
+.chart-tip {
+  position: absolute;
+  top: -6px;
+  display: flex;
+  flex-direction: column;
+  width: 148px;
+  padding: 6px 10px;
+  border: 1px solid var(--ink);
+  background: var(--card);
+  font-size: 0.74rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.chart-tip b {
+  font-family: var(--mono);
+  font-size: 0.95rem;
+}
+
+.chart-tip span:last-child {
+  font-family: var(--mono);
+}
+
+.tip-date {
+  color: var(--ink-faint);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.chart-table {
+  margin-top: 6px;
+}
+
+.chart-table summary {
+  padding: 4px 0;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chart-table table {
+  width: 100%;
+  margin-top: 4px;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 4px 0;
+  border-bottom: 1px dotted var(--hair);
+}
+
+.chart-table thead th {
+  color: var(--ink-faint);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+.chart-table th:first-child {
+  font-weight: 500;
+  text-align: left;
+}
+
+.chart-table td {
+  font-family: var(--mono);
+  text-align: right;
+}
+
+/* 줄글 속 수치 강조와 '전망' 꼬리표 */
+.fig {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.lead-list .fig {
+  font-weight: 800;
+}
+
+.tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  vertical-align: 1px;
+}
+
+/* 지난 브리핑: 코스피 등락 막대 달력 */
+.calendar {
+  margin-top: 26px;
+}
+
+.kicker {
+  flex-wrap: wrap;
+}
+
+.kicker-note {
+  margin-left: auto;
+  color: var(--ink-faint);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.calendar-plot {
+  height: 150px;
+  cursor: pointer;
+}
+
+.column-hover {
+  fill: var(--paper-deep);
+}
+
+.calendar-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-top: 4px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+  font-size: 0.8rem;
+}
+
+.calendar-readout b,
+.archive-market b {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.tip-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tip-link .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.archive-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.archive-market {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--ink-faint);
+  font-size: 0.74rem;
+}
+
+@media (hover: hover) {
+  .strip-item:hover {
+    background: var(--paper-deep);
+  }
 }
