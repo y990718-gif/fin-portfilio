@@ -11,8 +11,8 @@
 | GitHub Actions 러너 (`github-runner` 사용자, 라벨 `fin-brief`) | `main` 에 머지되면 `deploy.sh` 실행 |
 
 ```
-아이폰 ──HTTPS──> https://gawon-dev.tail7c7524.ts.net:10000   (호스트의 Tailscale Funnel)
-                   └─> 호스트 127.0.0.1:8100 ──LXD proxy──> 컨테이너 127.0.0.1:8000 (api)
+아이폰 ──HTTPS──> https://morning-brief.tail7c7524.ts.net   (fin-edge 컨테이너의 Tailscale Funnel)
+                   └─> fin-edge 127.0.0.1:8100 ──LXD proxy──> 호스트 127.0.0.1:8100 ──LXD proxy──> fin-brief 127.0.0.1:8000 (api)
 
 컨테이너 ──인터넷만──> MongoDB Atlas · OpenAI · 시세·뉴스 · Apple 푸시
           (집 LAN·호스트·tailnet 으로는 나갈 수 없다)
@@ -159,7 +159,7 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
   /opt/morning-brief/apps/api/.venv/bin/morning-brief backfill --limit 60'   # 미리보기: --dry-run --limit 1
 ```
 
-아이폰에서는 `https://gawon-dev.tail7c7524.ts.net:10000` 을 Safari 로 열어 홈 화면에 추가한다.
+아이폰에서는 `https://morning-brief.tail7c7524.ts.net` 을 Safari 로 열어 홈 화면에 추가한다.
 
 ## 호스트 쪽 구성 (가원 관리)
 
@@ -168,7 +168,7 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
 | 컨테이너 | LXD `fin-brief`, Ubuntu 24.04, CPU 2 / RAM 2GiB / 디스크 20GiB |
 | 컨테이너 망 | `10.200.0.0/24`. 집 LAN·호스트·tailnet 차단, 인터넷만 허용 |
 | 포트 연결 | LXD proxy: 호스트 `127.0.0.1:8100` ↔ 컨테이너 `127.0.0.1:8000` |
-| 공개 주소 | Tailscale Funnel `:10000` → `127.0.0.1:8100` |
+| 공개 주소 | `morning-brief.tail7c7524.ts.net` — LXD `fin-edge`(10.200.0.30)의 Tailscale Funnel `:443` → `127.0.0.1:8100` |
 | 사진 스토리지 | LXD `fin-storage`, `10.200.0.20`, CPU 1 / RAM 512MiB / 디스크 10GiB, Garage v2.1.0 |
 
 ### 컨테이너 만들기 (호스트, sudo)
@@ -208,14 +208,40 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
    lxc start fin-brief
    ```
 
-5. 공개 주소: `tailscale funnel --bg --https=10000 http://127.0.0.1:8100`
+5. 공개 주소: 아래 "공개 주소 컨테이너 `fin-edge`" 절차. (2026-11-28 까지는 호스트 Funnel `:10000` 을 썼다)
 6. 컨테이너 안에서 위 "처음 한 번" 1~6단계를 진행하고, 시간대는 `Asia/Seoul` 로 둔다.
 
 차단 확인(2026-10-26): 컨테이너에서 공유기·호스트 LAN IP:22·`10.200.0.1:22/8090`·tailnet 관리 패널·도커 망으로는
 연결되지 않고, OpenAI·Atlas·Yahoo·Apple 푸시는 응답한다.
 
-되돌리기: `tailscale funnel --https=10000 off` → `lxc delete -f fin-brief` → `lxc network unset lxdbr0 security.acls`
+되돌리기: `lxc delete -f fin-edge` → `lxc delete -f fin-brief` → `lxc network unset lxdbr0 security.acls`
 → `lxc network acl delete fin-brief` → `sudo ufw status numbered` 로 위 규칙을 찾아 지운다.
+
+### 공개 주소 컨테이너 `fin-edge` (호스트, 가원)
+
+브리핑을 포트폴리오·관리 패널(`gawon-dev.tail7c7524.ts.net`)과 **다른 호스트 이름**으로 내보낸다. 예전처럼 같은 이름에
+포트만 달리(`:10000`) 쓰면 브라우저 쿠키와 저장된 비밀번호 자동완성이 포트를 구분하지 않아, 가원 쪽 서비스의 쿠키·비밀번호가
+친구가 root 인 서버 화면으로 넘어갈 수 있다. `fin-edge` 는 Tailscale 만 도는 가원 관리 컨테이너이고 친구는 접근하지 않는다.
+만든 날 2026-11-28.
+
+```bash
+lxc init ubuntu:24.04 fin-edge -c limits.cpu=1 -c limits.memory=256MiB -c limits.memory.enforce=hard \
+  -c limits.processes=512 -c boot.autostart=true -c security.idmap.isolated=true -d root,size=4GiB
+lxc config device override fin-edge eth0 ipv4.address=10.200.0.30
+# 컨테이너 안 127.0.0.1:8100 → 호스트 127.0.0.1:8100 (→ fin-brief:8000)
+lxc config device add fin-edge app proxy listen=tcp:127.0.0.1:8100 connect=tcp:127.0.0.1:8100 bind=instance
+lxc start fin-edge
+lxc exec fin-edge -- bash -c 'curl -fsSL https://tailscale.com/install.sh | sh'
+# 커널 tun 장치 없이 tailscaled 안에서만 동작 (serve/funnel 은 이걸로 충분)
+lxc exec fin-edge -- sed -i 's/^FLAGS=.*/FLAGS="--tun=userspace-networking"/' /etc/default/tailscaled
+lxc exec fin-edge -- systemctl restart tailscaled
+lxc exec fin-edge -- tailscale up --hostname=morning-brief      # 나오는 링크를 가원 계정으로 승인
+lxc exec fin-edge -- tailscale funnel --bg http://127.0.0.1:8100
+```
+
+- Tailscale 관리 화면 → Machines → `morning-brief` → **Disable key expiry** (안 하면 180일 뒤 주소가 끊긴다).
+- 호스트 Funnel `:10000` 은 닫았다: `tailscale funnel --https=10000 off`.
+- 되돌리기: `lxc delete -f fin-edge` 후 Tailscale 관리 화면에서 `morning-brief` 기기 삭제.
 
 ### 사진 스토리지 컨테이너 `fin-storage` (호스트, 가원)
 
