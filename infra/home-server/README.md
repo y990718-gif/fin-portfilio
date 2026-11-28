@@ -1,23 +1,48 @@
 # 홈서버 운영
 
-친구(김영웅)가 직접 운영해 보는 서버다. 가원의 홈서버 안 **LXD 컨테이너 `fin-brief`** 하나에 앱 전체가
-들어 있고, 친구는 이 컨테이너 안에서 root 다. 뉴스 사진은 옆의 전용 컨테이너 **`fin-storage`**(Garage)에 둔다.
-호스트·Tailscale·컨테이너 생성은 가원이 관리한다.
+친구(김영웅)가 직접 운영해 보는 서버다. 가원의 홈서버 안 **LXD 컨테이너 `fin-brief`** 하나에 앱 전체(API·워커·
+뉴스 사진 저장소)가 들어 있고, 친구는 이 컨테이너 안에서 root 다. 호스트·컨테이너 생성은 가원이 관리한다.
+**가원의 작업물(Docker 의 포트폴리오·관리 패널)에 영향을 주지 않는 것이 원칙**이다 → 아래 "가원 작업물과의 경계".
 
 | 컨테이너 안에서 도는 것 | 하는 일 |
 |---|---|
 | `morning-brief-api` (systemd) | FastAPI. `/api/*` 와 빌드된 웹 화면을 `127.0.0.1:8000` 에서 서빙 |
 | `morning-brief-worker` (systemd) | `BRIEF_CRON`(기본 평일 07:30 KST)에 브리핑을 만들고 알림을 보냄 |
+| `garage` (systemd) | 뉴스 대표 사진 저장소(S3 호환). 컨테이너 안 `127.0.0.1:3900` 에만 열림 |
 | GitHub Actions 러너 (`github-runner` 사용자, 라벨 `fin-brief`) | `main` 에 머지되면 `deploy.sh` 실행 |
 
 ```
-아이폰 ──HTTPS──> https://morning-brief.tail7c7524.ts.net   (fin-edge 컨테이너의 Tailscale Funnel)
-                   └─> fin-edge 127.0.0.1:8100 ──LXD proxy──> 호스트 127.0.0.1:8100 ──LXD proxy──> fin-brief 127.0.0.1:8000 (api)
+[목표] 아이폰 ──HTTPS──> https://fin-brief.<친구 tailnet>.ts.net   (fin-brief 안 Tailscale Funnel, 친구 계정)
+                          └─> fin-brief 127.0.0.1:8000 (api)
 
-컨테이너 ──인터넷만──> MongoDB Atlas · OpenAI · 시세·뉴스 · Apple 푸시
-          (집 LAN·호스트·tailnet 으로는 나갈 수 없다)
+[지금, 임시] 아이폰 ──HTTPS──> https://morning-brief.tail7c7524.ts.net   (가원 관리 fin-edge 의 Funnel)
+                               └─> fin-edge 127.0.0.1:8100 ─LXD proxy─> 호스트 127.0.0.1:8100 ─LXD proxy─> fin-brief :8000
 
-fin-brief(10.200.0.10) ──S3 :3900──> fin-storage(10.200.0.20, Garage)   ← 이 길만 열려 있다
+fin-brief ──인터넷만──> MongoDB Atlas(친구 계정) · OpenAI · 시세·뉴스 · Apple 푸시
+          (집 LAN·호스트·tailnet·가원 Docker 망으로는 나갈 수 없다)
+```
+
+## 가원 작업물과의 경계
+
+선의로 빌려준 자원이라 가원 쪽(Docker 의 `control-*`·`portfolio-*`, 집 LAN, 가원 tailnet)에 영향을 주면 안 된다.
+
+| 항목 | 어떻게 막았나 |
+|---|---|
+| 데이터 | 친구 MongoDB Atlas(친구 조직)만 쓴다. 가원 포트폴리오 MongoDB·MinIO 와 무관 |
+| 네트워크 | 망 ACL `fin-brief`: 사설망·호스트·tailnet·Docker 망으로 나가는 것 차단, 들어오는 것은 DHCP 응답만 |
+| CPU·디스크 | `raw.lxc: lxc.cgroup2.cpu.weight = 10`(가원 쪽 100), `limits.disk.priority=0`(I/O 가중치 10). 바쁠 때 가원 쪽이 먼저 쓴다 |
+| 메모리 | `limits.memory=2GiB` hard. 넘치면 컨테이너 안에서만 프로세스가 죽는다 |
+| 디스크 용량 | LXD 저장소가 30GiB 고정 파일(`/var/snap/lxd/common/lxd/disks/default.img`)이라 다 차도 호스트 디스크는 그대로 |
+| 비용 | `OPENAI_API_KEY` 는 **친구 OpenAI 계정 키**를 쓴다 (2026-11-29 기준 가원 키가 들어 있어 교체 필요) |
+| 주소 | 가원 서비스와 다른 호스트 이름. 목표는 친구 tailnet 주소 (위 그림) |
+
+확인(2026-11-29): 컨테이너에서 가원 포트폴리오 MongoDB(27017)·MinIO(9000)·관리 패널(4000)·Postgres(5432),
+호스트 SSH(브리지·LAN), 공유기, gawon-dev(tailnet) 로의 연결이 모두 막힌다.
+
+```bash
+# 같은 확인을 다시 할 때 (호스트에서). "막힘" 이 나와야 한다
+lxc exec fin-brief -- timeout 3 bash -c '</dev/tcp/<가원 컨테이너 IP>/<포트>' && echo 열림 || echo 막힘
+cat /sys/fs/cgroup/lxc.payload.fin-brief/cpu.weight   # 10
 ```
 
 ## 접속
@@ -78,7 +103,8 @@ install -m 700 -o root -g root /opt/morning-brief/infra/home-server/morning-brie
   공백이나 `&` 가 든 값은 작은따옴표로 감싼다(`BRIEF_CRON='30 7 * * mon-fri'`).
 - `MONGODB_URI` 는 아래 4단계의 **서버 전용 사용자**로 만든다.
 - `MONGODB_DB=morning_brief` (로컬 개발용 `morning_brief_dev` 와 나눈다)
-- `OPENAI_API_KEY` 는 서버 전용 키로 발급하고 OpenAI 프로젝트에 월 사용 한도를 건다.
+- `OPENAI_API_KEY` 는 **친구 OpenAI 계정**에서 서버 전용 키로 발급하고 OpenAI 프로젝트에 월 사용 한도를 건다.
+  가원 계정 키를 넣지 않는다 (요금이 가원에게 나간다).
 - `VAPID_PUBLIC_KEY`·`VAPID_PRIVATE_KEY` 는 5단계에서 만든다. **한 번 정하면 바꾸지 않는다.** 바꾸면 모든 기기가 알림을 다시 켜야 한다.
 - `WEB_DIST` 는 적지 않는다. 서비스 파일이 넣는데, env 파일에 빈 줄로라도 있으면 그 값이 이긴다.
 
@@ -165,11 +191,10 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
 
 | 항목 | 값 |
 |---|---|
-| 컨테이너 | LXD `fin-brief`, Ubuntu 24.04, CPU 2 / RAM 2GiB / 디스크 20GiB |
+| 컨테이너 | LXD `fin-brief` 하나, Ubuntu 24.04, CPU 2 / RAM 2GiB / 디스크 20GiB, CPU 가중치 10·I/O 가중치 10 |
 | 컨테이너 망 | `10.200.0.0/24`. 집 LAN·호스트·tailnet 차단, 인터넷만 허용 |
-| 포트 연결 | LXD proxy: 호스트 `127.0.0.1:8100` ↔ 컨테이너 `127.0.0.1:8000` |
-| 공개 주소 | `morning-brief.tail7c7524.ts.net` — LXD `fin-edge`(10.200.0.30)의 Tailscale Funnel `:443` → `127.0.0.1:8100` |
-| 사진 스토리지 | LXD `fin-storage`, `10.200.0.20`, CPU 1 / RAM 512MiB / 디스크 10GiB, Garage v2.1.0 |
+| 공개 주소 (목표) | 친구 tailnet 의 Tailscale Funnel (`fin-brief` 안). 호스트 포트·가원 tailnet 을 쓰지 않는다 |
+| 공개 주소 (임시) | `morning-brief.tail7c7524.ts.net` — 가원 관리 `fin-edge`(10.200.0.30) + 호스트 proxy `127.0.0.1:8100` |
 
 ### 컨테이너 만들기 (호스트, sudo)
 
@@ -201,14 +226,16 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
 
    ```bash
    lxc init ubuntu:24.04 fin-brief -c limits.cpu=2 -c limits.memory=2GiB -c limits.memory.enforce=hard \
-     -c limits.processes=4096 -c boot.autostart=true -c security.idmap.isolated=true -d root,size=20GiB
+     -c limits.processes=4096 -c boot.autostart=true -c security.idmap.isolated=true -d root,size=20GiB \
+     -c limits.disk.priority=0 -c raw.lxc="lxc.cgroup2.cpu.weight = 10"   # 바쁠 때 가원 쪽이 먼저
    lxc config device override fin-brief eth0 ipv4.address=10.200.0.10
-   lxc config device add fin-brief web proxy listen=tcp:127.0.0.1:8100 connect=tcp:127.0.0.1:8000 bind=host
+   lxc config device add fin-brief web proxy listen=tcp:127.0.0.1:8100 connect=tcp:127.0.0.1:8000 bind=host  # 임시 주소용, 옮긴 뒤 삭제
    lxc config device add fin-brief tun unix-char source=/dev/net/tun path=/dev/net/tun   # 컨테이너 안 Tailscale 용
    lxc start fin-brief
    ```
 
-5. 공개 주소: 아래 "공개 주소 컨테이너 `fin-edge`" 절차. (2026-11-28 까지는 호스트 Funnel `:10000` 을 썼다)
+5. 공개 주소: 컨테이너 안에서 친구 계정으로 Tailscale 에 로그인한 뒤 `tailscale funnel --bg http://127.0.0.1:8000`
+   (아래 "공개 주소를 친구 tailnet 으로 옮기기"). 2026-11-28 까지는 호스트 Funnel `:10000`, 그 뒤 임시로 `fin-edge` 를 썼다.
 6. 컨테이너 안에서 위 "처음 한 번" 1~6단계를 진행하고, 시간대는 `Asia/Seoul` 로 둔다.
 
 차단 확인(2026-10-26): 컨테이너에서 공유기·호스트 LAN IP:22·`10.200.0.1:22/8090`·tailnet 관리 패널·도커 망으로는
@@ -217,7 +244,9 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
 되돌리기: `lxc delete -f fin-edge` → `lxc delete -f fin-brief` → `lxc network unset lxdbr0 security.acls`
 → `lxc network acl delete fin-brief` → `sudo ufw status numbered` 로 위 규칙을 찾아 지운다.
 
-### 공개 주소 컨테이너 `fin-edge` (호스트, 가원)
+### 공개 주소 컨테이너 `fin-edge` (임시, 가원)
+
+> 친구 tailnet 으로 옮기기 전까지만 쓴다. 가원 tailnet 기기(`morning-brief`)라 "독립" 원칙에 맞지 않는다.
 
 브리핑을 포트폴리오·관리 패널(`gawon-dev.tail7c7524.ts.net`)과 **다른 호스트 이름**으로 내보낸다. 예전처럼 같은 이름에
 포트만 달리(`:10000`) 쓰면 브라우저 쿠키와 저장된 비밀번호 자동완성이 포트를 구분하지 않아, 가원 쪽 서비스의 쿠키·비밀번호가
@@ -243,39 +272,38 @@ lxc exec fin-edge -- tailscale funnel --bg http://127.0.0.1:8100
 - 호스트 Funnel `:10000` 은 닫았다: `tailscale funnel --https=10000 off`.
 - 되돌리기: `lxc delete -f fin-edge` 후 Tailscale 관리 화면에서 `morning-brief` 기기 삭제.
 
-### 사진 스토리지 컨테이너 `fin-storage` (호스트, 가원)
+### 공개 주소를 친구 tailnet 으로 옮기기
 
-뉴스 대표 사진을 두는 S3 호환 스토리지. `fin-brief` 만 `:3900` 으로 들어올 수 있고 호스트·LAN·tailnet 에서는
-닿지 않는다. 관리 화면은 없고 `garage` 명령으로 본다. 만든 날 2026-11-28.
+1. 가원(호스트): `lxc exec fin-brief -- tailscale up --ssh --hostname=fin-brief` → 나오는 링크를 친구에게만 보낸다.
+2. 친구: 본인 Tailscale 계정으로 링크를 열어 Connect. (이걸로 친구는 `ssh root@fin-brief` 로도 들어올 수 있다)
+3. 가원: `lxc exec fin-brief -- tailscale funnel --bg http://127.0.0.1:8000` → Funnel 허용 링크가 나오면 친구가 연다.
+   새 주소는 `https://fin-brief.<친구 tailnet>.ts.net`.
+4. 새 주소 확인 뒤 정리: `lxc exec fin-edge -- tailscale logout` → `lxc delete -f fin-edge` →
+   `lxc config device remove fin-brief web`(호스트 `127.0.0.1:8100` 제거) → 가원 Tailscale 관리 화면에서 `morning-brief` 삭제.
 
-1. 컨테이너 (같은 `lxdbr0`·ACL `fin-brief` 를 쓴다):
+### 사진 저장소 (`fin-brief` 안 Garage)
 
-   ```bash
-   lxc init ubuntu:24.04 fin-storage -c limits.cpu=1 -c limits.memory=512MiB -c limits.memory.enforce=hard \
-     -c limits.processes=1024 -c boot.autostart=true -c security.idmap.isolated=true -d root,size=10GiB
-   lxc config device override fin-storage eth0 ipv4.address=10.200.0.20
-   # 이 LXD(5.21)는 NIC 단위 ACL 을 받지 않으므로 망 ACL 에 목적지까지 좁힌 허용 규칙을 넣는다
-   lxc network acl rule add fin-brief ingress action=allow protocol=tcp \
-     source=10.200.0.10/32 destination=10.200.0.20/32 destination_port=3900
-   lxc start fin-storage
-   ```
+뉴스 대표 사진을 두는 S3 호환 저장소. 앱과 같은 컨테이너 안에서 `127.0.0.1:3900` 으로만 열린다.
+2026-11-28 에 별도 컨테이너 `fin-storage` 로 만들었다가, 친구 몫을 인스턴스 하나로 모으려고 2026-11-29 에
+데이터째 옮기고 `fin-storage` 와 그 ACL 규칙은 지웠다.
 
-2. Garage 설치 (컨테이너 안, root): 공식 배포처에서 단일 실행 파일을 받는다.
+1. 설치 (컨테이너 안, root): 공식 배포처의 단일 실행 파일.
 
    ```bash
    curl -fsSL -o /usr/local/bin/garage \
      https://garagehq.deuxfleurs.fr/_releases/v2.1.0/x86_64-unknown-linux-musl/garage
-   chmod 755 /usr/local/bin/garage   # sha256 543b0414d1464ab855ebe9b843938a5e5361fd24436891ce3dff9e03d02839d8
+   echo "543b0414d1464ab855ebe9b843938a5e5361fd24436891ce3dff9e03d02839d8  /usr/local/bin/garage" | sha256sum -c -
+   chmod 755 /usr/local/bin/garage
    useradd --system --home-dir /var/lib/garage --shell /usr/sbin/nologin garage
    mkdir -p /var/lib/garage/meta /var/lib/garage/data && chown -R garage:garage /var/lib/garage
    ```
 
    `/etc/garage.toml` (root:garage 640): `replication_factor = 1`, `db_engine = "sqlite"`,
-   `rpc_bind_addr = "127.0.0.1:3901"`, `[s3_api] api_bind_addr = "0.0.0.0:3900"`, `s3_region = "garage"`,
+   `rpc_bind_addr = "127.0.0.1:3901"`, `[s3_api] api_bind_addr = "127.0.0.1:3900"`, `s3_region = "garage"`,
    `[admin] api_bind_addr = "127.0.0.1:3903"`. `rpc_secret`·`admin_token` 은 `openssl rand` 로 만들어 파일에만 둔다.
    서비스는 `/etc/systemd/system/garage.service` (User=garage, ProtectSystem=strict, ReadWritePaths=/var/lib/garage).
 
-3. 저장 공간·버킷·앱 키:
+2. 저장 공간·버킷·앱 키 (처음 한 번):
 
    ```bash
    garage -c /etc/garage.toml status                        # 노드 ID 확인
@@ -286,15 +314,14 @@ lxc exec fin-edge -- tailscale funnel --bg http://127.0.0.1:8100
    garage -c /etc/garage.toml bucket allow --read --write news-images --key fin-brief-app
    ```
 
-   나온 키는 `fin-brief` 의 `/etc/morning-brief/app.env` 에만 넣는다 (`S3_ENDPOINT='10.200.0.20:3900'`,
-   `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET='news-images'`, `S3_REGION='garage'`). 채팅·문서에 붙이지 않는다.
+   나온 키는 `/etc/morning-brief/app.env` 에만 넣는다 (`S3_ENDPOINT='127.0.0.1:3900'`, `S3_ACCESS_KEY`,
+   `S3_SECRET_KEY`, `S3_BUCKET='news-images'`, `S3_REGION='garage'`). 채팅·문서에 붙이지 않는다.
    설정 후 `systemctl restart morning-brief-api morning-brief-worker`.
 
-4. 확인: `lxc exec fin-brief -- curl -s -o /dev/null -w '%{http_code}' http://10.200.0.20:3900/` → `403`(키 없으면 거절,
-   길은 열림). 호스트에서 같은 주소는 연결 실패여야 한다. 쌓인 양은 `garage -c /etc/garage.toml bucket info news-images`.
+3. 확인: `garage -c /etc/garage.toml bucket info news-images` (2026-11-29 기준 97장, 2.8MiB).
 
-되돌리기: `lxc delete -f fin-storage` → `lxc network acl edit fin-brief` 에서 `10.200.0.20` 규칙 삭제 →
-`app.env` 의 `S3_*` 줄 삭제 후 서비스 재시작 (사진 없이 브리핑은 그대로 만들어진다).
+되돌리기: `systemctl disable --now garage` → `app.env` 의 `S3_*` 줄 삭제 후 서비스 재시작
+(사진 없이 브리핑은 그대로 만들어진다).
 
 ### main 첫 머지 순서
 
