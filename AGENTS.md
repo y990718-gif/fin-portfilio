@@ -74,11 +74,12 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 | `apps/api/src/morning_brief/api/routes.py` | 앱이 부르는 API (`/api/...`) |
 | `apps/api/src/morning_brief/push.py` · `worker.py` | 아이폰 알림 발송, 예약 실행(브리핑·일정 알림·긴급 이슈 감시) |
 | `apps/api/src/morning_brief/notion.py` | (선택) Notion 게시. `NOTION_*` 값이 있을 때만 |
-| `apps/web/src/components/BriefingView.tsx` | AI 브리핑 화면. 한눈에 → 분야별 한 줄(결론 + 관련 시세, 근거는 접기) → 뉴스, 넓은 화면은 오른쪽에 공부 카드 단 |
-| `apps/web/src/components/Heatmap.tsx` · `lib/treemap.ts` | 나스닥 100 히트맵 (칸 넓이 = 시가총액, 색 = 등락률, 한국식 상승 빨강·하락 파랑) |
+| `apps/web/src/components/BriefingView.tsx` | AI 브리핑 화면. 오늘 시세 → 한눈에 → 분야별 한 줄(결론 + 관련 시세, 근거는 접기) → 뉴스, 넓은 화면은 오른쪽에 공부 카드 단 |
+| `apps/web/src/components/QuoteBoard.tsx` · `lib/market.ts` | 오늘 시세(국내·해외·환율·금리·원자재 탭 + 값·등락폭·등락률 카드)와 전체 시세 표. 탭에 넣을 지표는 `BOARDS`에 |
+| `apps/web/src/components/Heatmap.tsx` · `lib/treemap.ts` | 나스닥 100 히트맵 (칸 넓이 = 시가총액, 색 = 등락률, 히트맵만 미국식 상승 초록·하락 빨강) |
 | `apps/web/src/components/Icon.tsx` · `src/assets/` | 직접 그린 SVG 아이콘(`icons/`)과 로고(`brand/mark.svg`) |
 | `apps/web/src/pages/` | 탭: AI 브리핑(`TodayPage`) · 시장 · 이슈·일정 · 지난 브리핑(무한 스크롤·날짜로 찾기) · 설정 |
-| `apps/web/src/styles.css` | 색·글꼴·간격. 맨 위 변수만 바꾸면 전체에 반영 (히트맵 색은 `--hm-*`) |
+| `apps/web/src/styles.css` | 색·글꼴·간격. 맨 위 변수만 바꾸면 전체에 반영 (히트맵 색은 `--hm-*`). 화면 폭 구간별 배치는 맨 아래 `@media` |
 | `infra/home-server/` | 서버 컨테이너 설치·배포·운영 방법. `Caddyfile` 은 앞단(압축·보안 헤더·털기 주소 404, 화면 직접 서빙) |
 
 ### 브리핑에 항목을 추가할 때
@@ -112,7 +113,9 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 - **일부가 실패해도 브리핑은 나온다**: 시세·뉴스 출처 하나가 실패하면 건너뜁니다. GPT가 실패하면 `status: "fallback"`으로 시세와 헤드라인만 저장합니다.
 - **Python은 uv가 따로 설치한다**: Mac 기본 Python(3.9)과 상관없습니다. `pip`·`python3`로 직접 설치하지 말고 `pnpm` 스크립트나 `uv`를 씁니다.
 - 시각은 한국 시간(KST)입니다. 예약(`*_CRON`)의 요일은 `mon-fri`처럼 영문으로 씁니다(숫자는 거부됩니다).
-- 시세 등락 색은 한국 관례대로 상승 빨강, 하락 파랑입니다.
+- 시세 등락 색은 한국 관례대로 상승 빨강, 하락 파랑입니다. 나스닥 100 히트맵만 미국식(상승 초록, 하락 빨강)입니다(사용자 요청).
+- **모바일이 먼저다**: 대부분 아이폰으로 봅니다. 기본 CSS 가 모바일이고, 넓은 화면은 맨 아래 `@media`에서 덧붙입니다.
+  화면 폭 구간은 모바일 ~599 · 태블릿 600–1023 · PC 1024–1439 · 넓은 PC 1440~ 입니다. 누르는 곳은 44px 이상으로 둡니다.
 - 주석과 로그 메시지는 기존 코드처럼 한국어로 짧게 씁니다.
 
 ## 실행과 검사
@@ -126,7 +129,7 @@ pnpm brief:run --no-push  # 브리핑 한 번 만들기
 pnpm check                # 커밋 전에 반드시. CI와 같은 검사(포맷·린트·테스트·빌드)
 ```
 
-- 화면을 바꾸면 `pnpm dev:api`와 `pnpm dev:web`을 띄우고 브라우저 폭을 아이폰(390px)으로 줄여서 확인합니다.
+- 화면을 바꾸면 `pnpm dev:api`와 `pnpm dev:web`을 띄우고 아이폰(390px)부터 확인한 뒤 태블릿(834)·PC(1280)·넓은 PC(1680)도 봅니다. 가로로 밀리는 곳이 없어야 합니다.
 - `brief:run`은 GPT 요금이 들고 `.env`의 DB에 실제로 저장합니다. 로컬은 `MONGODB_DB=morning_brief_dev`로 서버 데이터와 나눕니다.
 - 아이폰 알림은 HTTPS 서버에서만 동작합니다. 로컬에서는 화면만 확인합니다.
 
