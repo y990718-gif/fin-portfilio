@@ -9,6 +9,36 @@ import {
   pushSupport,
   sendTestPush,
 } from "../lib/push";
+import { setTheme, THEME_LABEL, useTheme, type Theme } from "../lib/theme";
+
+const THEMES: Theme[] = ["system", "light", "dark"];
+
+/** 화면 테마 고르기. 헤더의 테마 버튼과 같은 값을 쓴다 */
+function ThemeSetting() {
+  const theme = useTheme();
+  return (
+    <section className="setting">
+      <h2 className="kicker">
+        <Icon name="system" />
+        화면 테마
+      </h2>
+      <div className="segmented" role="radiogroup" aria-label="화면 테마">
+        {THEMES.map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={theme === value}
+            onClick={() => setTheme(value)}
+          >
+            {THEME_LABEL[value]}
+          </button>
+        ))}
+      </div>
+      <p className="muted">기기 설정을 고르면 아이폰의 라이트·다크 모드를 따라가요.</p>
+    </section>
+  );
+}
 
 const TEST_RESULT: Record<string, string> = {
   sent: "시험 알림을 보냈어요. 몇 초 안에 도착해요.",
@@ -45,6 +75,8 @@ export function SettingsPage() {
       </header>
 
       {support === "needs-install" && <InstallGuide />}
+
+      <ThemeSetting />
 
       <section className="setting">
         <h2 className="kicker">

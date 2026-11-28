@@ -22,7 +22,7 @@ def db():
 
 @pytest.fixture
 def settings(monkeypatch):
-    for name in ("OPENAI_API_KEY", "NOTION_TOKEN", "NOTION_DATABASE_ID", "WEB_DIST"):
+    for name in ("OPENAI_API_KEY", "NOTION_TOKEN", "NOTION_DATABASE_ID", "WEB_DIST", "S3_ENDPOINT"):
         monkeypatch.delenv(name, raising=False)
     return replace(
         load_settings(),

@@ -21,6 +21,17 @@ export interface NewsItem {
   bank_view: string;
   source: string;
   link: string;
+  /** 금리·환율·증시 같은 분류. 나중에 생긴 항목이라 옛 브리핑에는 없을 수 있다 */
+  category?: string;
+  /** 대표 이미지 키 (/api/images/<키>). 이미지를 못 받은 뉴스에는 없다 */
+  image?: string;
+}
+
+/** 분야별 한 줄 결론. 나중에 생긴 항목이라 옛 브리핑에는 없을 수 있다 */
+export interface Takeaways {
+  stocks: string;
+  fx: string;
+  rates_commodities: string;
 }
 
 export interface BriefingContent {
@@ -32,6 +43,8 @@ export interface BriefingContent {
   bank_issues: string[];
   term: { term: string; explanation: string };
   interview: { question: string; answer_points: string[] };
+  takeaways?: Takeaways;
+  keywords?: string[];
 }
 
 export interface Briefing {
@@ -51,6 +64,8 @@ export interface BriefingSummary {
   title: string;
   status: "ok" | "fallback";
   headline: string | null;
+  /** 그날의 코스피·원/달러 등락률. 이 필드가 생기기 전 서버라면 없을 수 있다 */
+  market?: { ticker: string; name: string; change_pct: number }[];
 }
 
 export class ApiError extends Error {
@@ -74,10 +89,24 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+// 지표별 시세 기록(최근 60거래일). 지표 띠와 그래프가 같은 지표를 함께 쓰므로 한 번만 받는다
+const historyCache = new Map<string, Promise<Quote[]>>();
+
+function quoteHistory(ticker: string): Promise<Quote[]> {
+  let pending = historyCache.get(ticker);
+  if (!pending) {
+    pending = request<Quote[]>(`/api/quotes/${encodeURIComponent(ticker)}/history?days=60`);
+    pending.catch(() => historyCache.delete(ticker));
+    historyCache.set(ticker, pending);
+  }
+  return pending;
+}
+
 export const api = {
   latestBriefing: () => request<Briefing>("/api/briefings/latest"),
   briefing: (date: string) => request<Briefing>(`/api/briefings/${date}`),
   briefings: (limit = 60) => request<BriefingSummary[]>(`/api/briefings?limit=${limit}`),
+  quoteHistory,
 };
 
 type State<T> =

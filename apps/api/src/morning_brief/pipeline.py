@@ -10,7 +10,7 @@ from datetime import datetime
 from openai import OpenAI
 from pymongo.database import Database
 
-from . import notion, push, store, summarize
+from . import images, notion, push, store, summarize
 from .collect.market import fetch_quotes
 from .collect.news import fetch_news
 from .config import KST, Settings
@@ -52,6 +52,14 @@ def run_once(
     else:
         error = "OPENAI_API_KEY 없음"
         print("[pipeline] OPENAI_API_KEY 없음 → 원자료만 정리")
+
+    if content and settings.images_enabled:
+        try:
+            content["top_news"] = images.attach_images(
+                images.get_store(settings), date_iso, content["top_news"]
+            )
+        except Exception as e:
+            print(f"[pipeline] 뉴스 이미지 건너뜀: {e}")
 
     briefing = {
         "date": date_iso,

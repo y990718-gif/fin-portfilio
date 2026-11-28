@@ -16,13 +16,21 @@ KEYS = {
 }
 
 
+def _quote(ticker: str, name: str, change_pct: float) -> dict:
+    return {"ticker": ticker, "name": name, "price": 1.0, "change_pct": change_pct, "group": "증시"}
+
+
 def _briefing(date: str) -> dict:
     return {
         "date": date,
         "title": f"{date} 아침 경제 브리핑",
         "status": "ok",
         "content": {"summary": [f"{date} 첫 줄"]},
-        "quotes": [],
+        "quotes": [
+            _quote("KRW=X", "원/달러", 0.1),
+            _quote("^GSPC", "S&P 500", -0.5),
+            _quote("^KS11", "코스피", -1.2),
+        ],
         "headlines": [],
         "error": "내부 오류 내용",
         "created_at": datetime.now(KST),
@@ -44,6 +52,11 @@ def test_최신_목록_날짜별_조회(client, db):
     listing = client.get("/api/briefings?limit=5").json()
     assert [b["date"] for b in listing] == ["2026-10-27", "2026-10-26"]
     assert listing[0]["headline"] == "2026-10-27 첫 줄"
+    # 목록에는 코스피·원/달러 등락률만 정해진 순서로 붙는다
+    assert listing[0]["market"] == [
+        {"ticker": "^KS11", "name": "코스피", "change_pct": -1.2},
+        {"ticker": "KRW=X", "name": "원/달러", "change_pct": 0.1},
+    ]
 
     assert client.get("/api/briefings/2026-10-26").json()["date"] == "2026-10-26"
     assert client.get("/api/briefings/2026-01-01").status_code == 404

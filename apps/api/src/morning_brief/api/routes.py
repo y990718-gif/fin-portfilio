@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 from pymongo.database import Database
 
-from .. import push, store
+from .. import images, push, store
 from ..config import KST, Settings, get_settings
 from ..db import get_db
 
@@ -73,6 +73,20 @@ def quote_history(
     db: Database = Depends(db_dep),
 ) -> list[dict]:
     return store.quote_history(db, ticker, days)
+
+
+@router.get("/images/{key:path}")
+def news_image(key: str, settings: Settings = Depends(settings_dep)) -> Response:
+    """뉴스 대표 이미지. 스토리지는 내부망에만 있으므로 API 가 대신 꺼내 준다"""
+    if not settings.images_enabled or not images.KEY_PATTERN.match(key):
+        raise HTTPException(404, "없는 이미지입니다.")
+    data = images.get_store(settings).get(key)
+    if data is None:
+        raise HTTPException(404, "없는 이미지입니다.")
+    # 키에 날짜와 기사 주소 해시가 들어 있어 내용이 바뀌지 않으므로 오래 캐시한다
+    return Response(
+        data, media_type="image/webp", headers={"Cache-Control": "public, max-age=31536000, immutable"}
+    )
 
 
 def _require_push(settings: Settings) -> None:

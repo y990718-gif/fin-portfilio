@@ -11,12 +11,15 @@ import external from "../assets/icons/external.svg";
 import fx from "../assets/icons/fx.svg";
 import install from "../assets/icons/install.svg";
 import interview from "../assets/icons/interview.svg";
+import moon from "../assets/icons/moon.svg";
 import news from "../assets/icons/news.svg";
 import quotes from "../assets/icons/quotes.svg";
 import rates from "../assets/icons/rates.svg";
 import settings from "../assets/icons/settings.svg";
 import stocks from "../assets/icons/stocks.svg";
+import sun from "../assets/icons/sun.svg";
 import summary from "../assets/icons/summary.svg";
+import system from "../assets/icons/system.svg";
 import term from "../assets/icons/term.svg";
 import today from "../assets/icons/today.svg";
 
@@ -31,12 +34,15 @@ const ICONS = {
   fx,
   install,
   interview,
+  moon,
   news,
   quotes,
   rates,
   settings,
   stocks,
   summary,
+  sun,
+  system,
   term,
   today,
 };

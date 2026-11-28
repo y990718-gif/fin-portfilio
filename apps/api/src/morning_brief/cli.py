@@ -3,6 +3,7 @@
 morning-brief run [--no-push] [--no-notion]   브리핑을 지금 한 번 만든다
 morning-brief worker                          매일 아침 자동 생성 (서버에서 상주)
 morning-brief vapid-keys                      알림용 VAPID 키를 새로 만든다 (처음 한 번)
+morning-brief backfill [--limit N] [--dry-run]  지난 브리핑에 키워드·한 줄 결론·뉴스 분류·이미지를 채운다
 """
 
 from __future__ import annotations
@@ -19,6 +20,9 @@ def main() -> int:
     run.add_argument("--no-notion", action="store_true", help="Notion 에 올리지 않음")
     sub.add_parser("worker", help="매일 아침 자동 생성")
     sub.add_parser("vapid-keys", help="알림용 VAPID 키 생성")
+    backfill = sub.add_parser("backfill", help="지난 브리핑에 새 항목·이미지 채우기")
+    backfill.add_argument("--limit", type=int, default=60, help="최근 몇 개 브리핑까지 (기본 60)")
+    backfill.add_argument("--dry-run", action="store_true", help="결과만 보여 주고 저장하지 않음")
     args = parser.parse_args()
 
     if args.command == "run":
@@ -37,6 +41,12 @@ def main() -> int:
 
         worker_main()
         return 0
+    if args.command == "backfill":
+        from .backfill import run_backfill
+        from .config import get_settings
+        from .db import get_db
+
+        return run_backfill(get_settings(), get_db(), limit=args.limit, dry_run=args.dry_run)
     if args.command == "vapid-keys":
         from .push import generate_vapid_keys
 
