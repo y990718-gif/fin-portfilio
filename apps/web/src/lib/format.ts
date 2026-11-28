@@ -64,14 +64,3 @@ export function publishedTime(iso: string): string {
     minute: "2-digit",
   });
 }
-
-/** 오늘 날짜(한국 시간) → "2026년 11월 28일 토요일". 제호 위 날짜 줄에 쓴다 */
-export function todayLine(now = new Date()): string {
-  return now.toLocaleDateString("ko-KR", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    weekday: "long",
-  });
-}
