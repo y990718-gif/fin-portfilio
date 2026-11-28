@@ -63,7 +63,7 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 | `apps/api/src/morning_brief/collect/market.py` | 시세 수집 (yfinance). 지표 추가는 `TICKERS`에 |
 | `apps/api/src/morning_brief/collect/news.py` | 뉴스 RSS 수집. 출처 추가는 `FEEDS`에 |
 | `apps/api/src/morning_brief/summarize.py` | GPT 요약. 말투·규칙은 `SYSTEM_PROMPT`, 항목은 `BriefingDraft`(키워드·한 줄 결론·뉴스 분류 포함) |
-| `apps/api/src/morning_brief/images.py` | 뉴스 대표 사진을 받아 640px WebP 로 줄여 `fin-storage`(Garage)에 저장, `/api/images/` 로 내보냄 |
+| `apps/api/src/morning_brief/images.py` | 뉴스 대표 사진을 받아 640px WebP 로 줄여 서버 컨테이너 안 Garage(`127.0.0.1:3900`)에 저장, `/api/images/` 로 내보냄 |
 | `apps/api/src/morning_brief/backfill.py` | 지난 브리핑에 나중에 생긴 항목(키워드·결론·분류·사진)을 채우는 `morning-brief backfill` |
 | `apps/api/src/morning_brief/pipeline.py` | 한 번 실행: 수집 → 요약 → DB 저장 → 알림(·Notion) |
 | `apps/api/src/morning_brief/store.py` · `db.py` | MongoDB 읽기·쓰기, 컬렉션과 인덱스 |
