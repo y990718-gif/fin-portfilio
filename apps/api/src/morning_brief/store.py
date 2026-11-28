@@ -90,10 +90,14 @@ def briefing_range(db: Database) -> dict:
 
 
 def nearest_briefings(db: Database, date_iso: str) -> dict:
-    """그날 브리핑이 없을 때(주말·휴일) 바로 앞·뒤 날짜."""
+    """그날 브리핑이 있는지(exact)와, 없을 때(주말·휴일) 쓸 바로 앞·뒤 날짜."""
     before = db.briefings.find_one({"date": {"$lt": date_iso}}, {"date": 1}, sort=[("date", DESCENDING)])
     after = db.briefings.find_one({"date": {"$gt": date_iso}}, {"date": 1}, sort=[("date", ASCENDING)])
-    return {"before": before["date"] if before else None, "after": after["date"] if after else None}
+    return {
+        "exact": db.briefings.count_documents({"date": date_iso}, limit=1) > 0,
+        "before": before["date"] if before else None,
+        "after": after["date"] if after else None,
+    }
 
 
 def quote_history(db: Database, ticker: str, days: int) -> list[dict]:

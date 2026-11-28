@@ -73,7 +73,7 @@ def briefing_range(db: Database = Depends(db_dep)) -> dict:
 
 @router.get("/briefings/nearest")
 def nearest_briefings(date: str = Query(pattern=_DATE), db: Database = Depends(db_dep)) -> dict:
-    """그날 브리핑이 없을 때 바로 앞·뒤 날짜"""
+    """그날 브리핑이 있는지와 바로 앞·뒤 날짜 (날짜로 찾기)"""
     return store.nearest_briefings(db, date)
 
 

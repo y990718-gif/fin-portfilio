@@ -153,9 +153,11 @@ def test_목록은_before_로_다음_쪽을_받고_범위와_가까운_날짜를
     }
     # 10-24·25 는 주말이라 없다
     assert client.get("/api/briefings/nearest?date=2026-10-25").json() == {
+        "exact": False,
         "before": "2026-10-23",
         "after": "2026-10-26",
     }
+    assert client.get("/api/briefings/nearest?date=2026-10-26").json()["exact"] is True
 
 
 def test_히트맵_일정_긴급이슈_API(client, db):
