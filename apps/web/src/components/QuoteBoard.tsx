@@ -56,7 +56,7 @@ function PctBar({ pct, limit }: { pct: number; limit: number }) {
 }
 
 /** 전체 시세 막대표. 숫자는 GPT 가 아니라 이 코드가 수집값 그대로 그린다 */
-function QuoteTable({ quotes, selected, onSelect }: { quotes: Quote[] } & Selection) {
+export function QuoteTable({ quotes, selected, onSelect }: { quotes: Quote[] } & Selection) {
   // 막대 길이는 모든 지표가 같은 눈금을 쓴다. 환율처럼 거의 안 움직인 지표는 짧게 보이는 게 맞다
   const limit = niceLimit(Math.max(...quotes.map((q) => Math.abs(q.change_pct)), 0.5));
   return (

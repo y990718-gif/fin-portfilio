@@ -74,7 +74,7 @@ export function SettingsPage() {
         <h1>설정</h1>
       </header>
 
-      {support === "needs-install" && <InstallGuide />}
+      {support === "needs-install" && <InstallGuide open />}
 
       <ThemeSetting />
 
