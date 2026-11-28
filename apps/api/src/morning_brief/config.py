@@ -27,6 +27,10 @@ class Settings:
     openai_reasoning_effort: str | None
     # 브리핑 생성 시각(한국 시간, crontab 형식). 요일은 mon-fri 처럼 영문 약어로 적는다.
     brief_cron: str
+    # 일정(FOMC·금통위·실적 발표) 하루 전 알림 시각. 비우면 끈다
+    remind_cron: str | None
+    # 긴급 이슈 감시 주기. 새 기사만 GPT 에게 보여 주고 고른 것만 바로 알린다. 비우면 끈다
+    watch_cron: str | None
     vapid_public_key: str | None
     vapid_private_key: str | None
     vapid_subject: str | None
@@ -63,6 +67,8 @@ def load_settings() -> Settings:
         openai_model=_env("OPENAI_MODEL", "gpt-6.1-sol"),
         openai_reasoning_effort=_env("OPENAI_REASONING_EFFORT", "medium"),
         brief_cron=_env("BRIEF_CRON", "30 7 * * mon-fri"),
+        remind_cron=_env("REMIND_CRON", "0 8 * * *"),
+        watch_cron=_env("WATCH_CRON", "5 7-23 * * *"),
         vapid_public_key=_env("VAPID_PUBLIC_KEY"),
         vapid_private_key=_env("VAPID_PRIVATE_KEY"),
         vapid_subject=_env("VAPID_SUBJECT"),

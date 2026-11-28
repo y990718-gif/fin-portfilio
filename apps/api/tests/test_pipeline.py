@@ -24,10 +24,20 @@ CONTENT = {
 }
 
 
+MARKET_MAP = {
+    "index": "NDX",
+    "trade_date": "2026-10-26",
+    "items": [{"symbol": "AAPL", "name": "Apple", "sector": "기술", "market_cap": 4e12, "change_pct": 0.8}],
+}
+
+
 @pytest.fixture(autouse=True)
 def fake_collectors(monkeypatch, quotes, articles):
     monkeypatch.setattr(pipeline, "fetch_quotes", lambda: quotes)
     monkeypatch.setattr(pipeline, "fetch_news", lambda: articles)
+    # 히트맵·일정은 바깥 API 를 부르므로 테스트에서는 고정값
+    monkeypatch.setattr(pipeline, "fetch_nasdaq100", lambda: MARKET_MAP)
+    monkeypatch.setattr(pipeline.issues, "refresh_events", lambda _db, _now: None)
 
 
 def test_API키가_없으면_원자료만으로_저장한다(db, settings):
@@ -79,8 +89,21 @@ def test_완성되면_등록된_기기에_알림을_보낸다(db, settings, monk
 
     assert sent == [
         {
-            "title": "☀️ 오늘의 아침 경제 브리핑",
+            "title": "오늘의 AI 브리핑",
             "body": "2026년 10월 27일 (화) 아침 경제 브리핑",
             "url": "/briefings/2026-10-27",
         }
     ]
+
+
+def test_히트맵을_저장하고_실패해도_브리핑은_나온다(db, settings, monkeypatch):
+    pipeline.run_once(settings, db, send_push=False, now=NOW)
+    assert db.market_maps.find_one({"trade_date": "2026-10-26"})["items"][0]["symbol"] == "AAPL"
+
+    def broken():
+        raise ConnectionError("nasdaq down")
+
+    monkeypatch.setattr(pipeline, "fetch_nasdaq100", broken)
+    monkeypatch.setattr(pipeline.issues, "refresh_events", lambda _db, _now: broken())
+    briefing = pipeline.run_once(settings, db, send_push=False, now=NOW)
+    assert briefing["date"] == "2026-10-27"

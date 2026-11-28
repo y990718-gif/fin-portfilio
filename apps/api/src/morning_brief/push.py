@@ -91,7 +91,24 @@ def broadcast(db: Database, settings: Settings, payload: dict) -> dict:
 def briefing_payload(briefing: dict) -> dict:
     summary = (briefing.get("content") or {}).get("summary") or []
     return {
-        "title": "☀️ 오늘의 아침 경제 브리핑",
+        "title": "오늘의 AI 브리핑",
         "body": summary[0] if summary else briefing["title"],
         "url": f"/briefings/{briefing['date']}",
+    }
+
+
+def alert_payload(alert: dict) -> dict:
+    return {"title": f"긴급 · {alert['category']}", "body": alert["headline"], "url": "/issues"}
+
+
+def reminder_payload(events: list[dict]) -> dict:
+    """내일 일정 알림. 여러 건이면 제목만 이어 붙인다."""
+    if len(events) == 1:
+        event = events[0]
+        when = f" · {event['time_label']}" if event.get("time_label") else ""
+        return {"title": "내일 일정", "body": f"{event['title']}{when}", "url": "/issues"}
+    return {
+        "title": f"내일 일정 {len(events)}건",
+        "body": " · ".join(e["title"] for e in events),
+        "url": "/issues",
     }
