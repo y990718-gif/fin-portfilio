@@ -17,6 +17,27 @@ function Kicker({ icon, children }: { icon: IconName; children: ReactNode }) {
   );
 }
 
+/** 분야 해설: (있으면) 굵은 한 줄 결론 + 근거 줄글 */
+function Desk({
+  icon,
+  title,
+  takeaway,
+  lines,
+}: {
+  icon: IconName;
+  title: string;
+  takeaway?: string;
+  lines: string[];
+}) {
+  return (
+    <section>
+      <Kicker icon={icon}>{title}</Kicker>
+      {takeaway && <p className="takeaway">{takeaway}</p>}
+      <Lines lines={lines} />
+    </section>
+  );
+}
+
 function Lines({ lines }: { lines: string[] }) {
   return (
     <ul className="lines">
@@ -64,6 +85,13 @@ function FullEdition({
       <div className="front-main">
         <section className="lead">
           <Kicker icon="summary">오늘의 3줄 요약</Kicker>
+          {content.keywords && content.keywords.length > 0 && (
+            <ul className="keywords" aria-label="오늘의 키워드">
+              {content.keywords.map((word) => (
+                <li key={word}>{word}</li>
+              ))}
+            </ul>
+          )}
           <ol className="lead-list">
             {content.summary.map((line, i) => (
               <li key={line}>
@@ -77,18 +105,19 @@ function FullEdition({
         </section>
 
         <div className="desk">
-          <section>
-            <Kicker icon="fx">환율</Kicker>
-            <Lines lines={content.fx} />
-          </section>
-          <section>
-            <Kicker icon="stocks">증시</Kicker>
-            <Lines lines={content.stocks} />
-          </section>
-          <section>
-            <Kicker icon="rates">금리·원자재</Kicker>
-            <Lines lines={content.rates_commodities} />
-          </section>
+          <Desk icon="fx" title="환율" takeaway={content.takeaways?.fx} lines={content.fx} />
+          <Desk
+            icon="stocks"
+            title="증시"
+            takeaway={content.takeaways?.stocks}
+            lines={content.stocks}
+          />
+          <Desk
+            icon="rates"
+            title="금리·원자재"
+            takeaway={content.takeaways?.rates_commodities}
+            lines={content.rates_commodities}
+          />
         </div>
 
         <section className="news">
@@ -97,16 +126,33 @@ function FullEdition({
             {content.top_news.map((news, i) => (
               <li key={news.link} className="article">
                 <span className="article-no">{pad(i + 1)}</span>
-                <h3>{news.title}</h3>
+                <h3>
+                  {news.category && <span className="category">{news.category}</span>}
+                  {news.title}
+                </h3>
+                <div className="article-side">
+                  {news.image && (
+                    <img
+                      className="article-image"
+                      src={`/api/images/${news.image}`}
+                      alt=""
+                      width={640}
+                      height={336}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => (e.currentTarget.hidden = true)}
+                    />
+                  )}
+                  <aside className="margin-note">
+                    <p className="note-label">은행원 관점</p>
+                    <p>
+                      <Rich text={news.bank_view} />
+                    </p>
+                  </aside>
+                </div>
                 <p className="article-text">
                   <Rich text={news.summary} />
                 </p>
-                <aside className="margin-note">
-                  <p className="note-label">은행원 관점</p>
-                  <p>
-                    <Rich text={news.bank_view} />
-                  </p>
-                </aside>
                 <a className="article-link" href={news.link} target="_blank" rel="noreferrer">
                   원문 보기 · {news.source}
                   <Icon name="external" />

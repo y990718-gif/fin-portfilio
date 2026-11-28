@@ -21,6 +21,17 @@ export interface NewsItem {
   bank_view: string;
   source: string;
   link: string;
+  /** 금리·환율·증시 같은 분류. 나중에 생긴 항목이라 옛 브리핑에는 없을 수 있다 */
+  category?: string;
+  /** 대표 이미지 키 (/api/images/<키>). 이미지를 못 받은 뉴스에는 없다 */
+  image?: string;
+}
+
+/** 분야별 한 줄 결론. 나중에 생긴 항목이라 옛 브리핑에는 없을 수 있다 */
+export interface Takeaways {
+  stocks: string;
+  fx: string;
+  rates_commodities: string;
 }
 
 export interface BriefingContent {
@@ -32,6 +43,8 @@ export interface BriefingContent {
   bank_issues: string[];
   term: { term: string; explanation: string };
   interview: { question: string; answer_points: string[] };
+  takeaways?: Takeaways;
+  keywords?: string[];
 }
 
 export interface Briefing {
