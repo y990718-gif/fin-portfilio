@@ -12,14 +12,45 @@
       "Bash(pnpm --filter web typecheck)",
       "Bash(pnpm --filter web build)",
       "Bash(uv --directory apps/api run pytest *)",
-      "Bash(uv --directory apps/api run ruff *)"
+      "Bash(uv --directory apps/api run ruff *)",
+      "Bash(pnpm install)",
+      "Bash(pnpm dev:api)",
+      "Bash(pnpm dev:web)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr list*)",
+      "Bash(gh run list*)",
+      "Bash(gh run view *)"
+    ],
+    "ask": [
+      "Bash(pnpm brief:run*)",
+      "Bash(uv --directory apps/api run --env-file ../../.env morning-brief *)",
+      "Bash(gh pr merge*)",
+      "Bash(gh workflow run*)",
+      "Bash(uv add *)",
+      "Bash(uv --directory apps/api add *)",
+      "Bash(pnpm add *)",
+      "Bash(pnpm --filter web add *)",
+      "Edit(/infra/**)",
+      "Edit(/.github/**)",
+      "Edit(/.claude/settings.json)"
     ],
     "deny": [
       "Read(./.env)",
+      "Read(/.env)",
+      "Read(**/.env)",
+      "Edit(/.env)",
       "Bash(cat .env)",
+      "Bash(cat ./.env)",
       "Bash(git push --force*)",
       "Bash(git push -f*)",
-      "Bash(git push origin main*)"
+      "Bash(git push *--force*)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push origin main*)",
+      "Bash(git push * main)",
+      "Bash(git push * HEAD:main*)",
+      "Bash(gh pr merge *--admin*)"
     ]
   },
   "attribution": {
