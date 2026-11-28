@@ -13,6 +13,9 @@ main() {
   # 서비스 사용자도 읽을 수 있는 곳에 uv 가 Python 을 설치하게 한다
   local python_dir=/opt/morning-brief-python
 
+  # corepack 0.36+ 는 현재 폴더의 .corepack.env 를 읽는다. /root·러너 작업 폴더는 서비스 사용자가 못 읽으므로 앱 폴더로 옮긴다
+  cd "$app_dir"
+
   # COREPACK_ENABLE_DOWNLOAD_PROMPT=0: packageManager 의 pnpm 버전이 바뀌어도 비대화형 배포에서 묻지 않고 받는다
   as_app() {
     sudo -u "$app_user" -H env UV_PYTHON_INSTALL_DIR="$python_dir" COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
