@@ -8,7 +8,7 @@
 |---|---|
 | `caddy` (systemd) | 앞단. `127.0.0.1:8080`. 화면(dist)은 직접 내보내고 `/api/*` 만 FastAPI 로. 압축(zstd·gzip)·보안 헤더·털기 주소 404·접속 로그. 설정은 레포 `infra/home-server/Caddyfile` |
 | `morning-brief-api` (systemd) | FastAPI. `127.0.0.1:8000` 에서 `/api/*` (Caddy 없이 띄울 때를 위해 화면 서빙도 남겨 둠) |
-| `morning-brief-worker` (systemd) | `BRIEF_CRON`(기본 평일 07:30 KST)에 브리핑을 만들고 알림을 보냄 |
+| `morning-brief-worker` (systemd) | `BRIEF_CRON`(기본 평일 07:30) 브리핑 · `REMIND_CRON`(기본 매일 08:00) 내일 일정 알림 · `WATCH_CRON`(기본 07~23시 매시 5분) 긴급 이슈 감시. 모두 KST |
 | `garage` (systemd) | 뉴스 대표 사진 저장소(S3 호환). 컨테이너 안 `127.0.0.1:3900` 에만 열림 |
 | GitHub Actions 러너 (`github-runner` 사용자, 라벨 `fin-brief`) | `main` 에 머지되면 `deploy.sh` 실행 |
 
@@ -186,7 +186,14 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
 # 지난 브리핑에 키워드·한 줄 결론·뉴스 분류(GPT 요금)와 뉴스 사진 채우기. 이미 채운 것은 건너뛴다
 sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
   /opt/morning-brief/apps/api/.venv/bin/morning-brief backfill --limit 60'   # 미리보기: --dry-run --limit 1
+
+# 히트맵·일정을 지금 새로 받기 (GPT·알림 없음). 같은 형태로 watch(긴급 이슈 한 번), remind(내일 일정 알림 한 번)
+sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
+  /opt/morning-brief/apps/api/.venv/bin/morning-brief refresh'
 ```
+
+- 긴급 이슈 감시는 처음 돌 때 그때까지 있던 기사를 본 것으로만 적고 알리지 않는다. 그다음 회차부터 새 기사만 본다.
+- 알림이 너무 잦으면 `app.env` 의 `WATCH_CRON` 을 늘리거나(예: `'5 8-22/2 * * *'`) 비워서 끄고 워커를 재시작한다.
 
 아이폰에서는 `https://fin-brief.tailbc6588.ts.net` 을 Safari 로 열어 홈 화면에 추가한다.
 

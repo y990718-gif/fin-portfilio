@@ -96,16 +96,21 @@ export function QuoteChart({ quote }: { quote: Quote }) {
   return (
     <figure className="chart">
       <figcaption className="chart-head">
+        {/* 두 줄로 고정한다. 기록을 받기 전에도 같은 높이라 아래 표가 밀리지 않는다 */}
         <span className="chart-name">{quote.name}</span>
         <span className="chart-value">{formatNumber(quote.price, quote.digits)}</span>
+        <span className="chart-period">
+          {periodPct !== null ? (
+            <>
+              {n}거래일 전보다 <b className={direction(periodPct)}>{formatPctArrow(periodPct)}</b>
+            </>
+          ) : (
+            "\u00a0"
+          )}
+        </span>
         <span className={`chart-change ${direction(quote.change)}`}>
           {formatChange(quote)} {formatPct(quote)}
         </span>
-        {periodPct !== null && (
-          <span className="chart-period">
-            {n}거래일 전보다 <b className={direction(periodPct)}>{formatPctArrow(periodPct)}</b>
-          </span>
-        )}
       </figcaption>
 
       <div
@@ -180,9 +185,10 @@ export function QuoteChart({ quote }: { quote: Quote }) {
         )}
       </div>
 
-      {n > 1 && (
-        <details className="chart-table">
-          <summary>숫자로 보기</summary>
+      {/* 기록이 오기 전에도 자리를 지켜 높이가 바뀌지 않게 한다 */}
+      <details className="chart-table">
+        <summary>숫자로 보기</summary>
+        {n > 1 && (
           <table>
             <thead>
               <tr>
@@ -201,8 +207,8 @@ export function QuoteChart({ quote }: { quote: Quote }) {
               ))}
             </tbody>
           </table>
-        </details>
-      )}
+        )}
+      </details>
     </figure>
   );
 }

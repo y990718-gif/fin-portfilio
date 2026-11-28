@@ -5,11 +5,16 @@ import { Icon, type IconName } from "./components/Icon";
 import { nextTheme, setTheme, THEME_LABEL, useTheme } from "./lib/theme";
 import { BriefingPage } from "./pages/BriefingPage";
 import { HistoryPage } from "./pages/HistoryPage";
+import { IssuesPage } from "./pages/IssuesPage";
+import { MarketPage } from "./pages/MarketPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { TodayPage } from "./pages/TodayPage";
 
+// AI 가 쓴 글(AI 브리핑)과 수집한 숫자(시장)를 탭으로 나눈다
 const TABS: { to: string; label: string; icon: IconName }[] = [
-  { to: "/", label: "오늘", icon: "today" },
+  { to: "/", label: "AI 브리핑", icon: "ai" },
+  { to: "/market", label: "시장", icon: "quotes" },
+  { to: "/issues", label: "이슈·일정", icon: "calendar" },
   { to: "/briefings", label: "지난 브리핑", icon: "archive" },
   { to: "/settings", label: "설정", icon: "settings" },
 ];
@@ -45,7 +50,7 @@ function ThemeButton() {
   );
 }
 
-// 위쪽 막대: 로고·메뉴(넓은 화면)·테마 버튼. 좁은 화면(아이폰)은 메뉴가 아래 탭으로 간다.
+// 위쪽 막대: 로고·메뉴(넓은 화면)·테마 버튼. 좁은 화면(아이폰·태블릿 세로)은 메뉴가 아래 탭으로 간다.
 export function App() {
   return (
     <BrowserRouter>
@@ -60,6 +65,8 @@ export function App() {
       <main className="page">
         <Routes>
           <Route path="/" element={<TodayPage />} />
+          <Route path="/market" element={<MarketPage />} />
+          <Route path="/issues" element={<IssuesPage />} />
           <Route path="/briefings" element={<HistoryPage />} />
           <Route path="/briefings/:date" element={<BriefingPage />} />
           <Route path="/settings" element={<SettingsPage />} />

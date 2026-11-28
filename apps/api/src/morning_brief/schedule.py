@@ -16,7 +16,7 @@ from .config import KST
 def parse_cron(expr: str) -> CronTrigger:
     fields = expr.split()
     if len(fields) != 5:
-        raise ValueError(f"BRIEF_CRON 은 '분 시 일 월 요일' 다섯 칸이어야 합니다: {expr!r}")
+        raise ValueError(f"예약(cron)은 '분 시 일 월 요일' 다섯 칸이어야 합니다: {expr!r}")
     if re.search(r"\d", fields[4]):
-        raise ValueError(f"BRIEF_CRON 의 요일은 mon-fri 처럼 영문 약어로 적으세요: {expr!r}")
+        raise ValueError(f"예약(cron)의 요일은 mon-fri 처럼 영문 약어로 적으세요: {expr!r}")
     return CronTrigger.from_crontab(expr, timezone=KST)

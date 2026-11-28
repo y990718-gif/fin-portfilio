@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, Field
@@ -53,9 +53,28 @@ def latest_briefing(db: Database = Depends(db_dep)) -> dict:
     return briefing
 
 
+_DATE = r"^\d{4}-\d{2}-\d{2}$"
+
+
 @router.get("/briefings")
-def list_briefings(limit: int = Query(30, ge=1, le=100), db: Database = Depends(db_dep)) -> list[dict]:
-    return store.list_briefings(db, limit)
+def list_briefings(
+    limit: int = Query(30, ge=1, le=100),
+    before: str | None = Query(None, pattern=_DATE),
+    db: Database = Depends(db_dep),
+) -> list[dict]:
+    """최신순. before 를 주면 그날보다 앞선 것만 (무한 스크롤 다음 쪽)"""
+    return store.list_briefings(db, limit, before)
+
+
+@router.get("/briefings/range")
+def briefing_range(db: Database = Depends(db_dep)) -> dict:
+    return store.briefing_range(db)
+
+
+@router.get("/briefings/nearest")
+def nearest_briefings(date: str = Query(pattern=_DATE), db: Database = Depends(db_dep)) -> dict:
+    """그날 브리핑이 있는지와 바로 앞·뒤 날짜 (날짜로 찾기)"""
+    return store.nearest_briefings(db, date)
 
 
 @router.get("/briefings/{date}")
@@ -64,6 +83,25 @@ def get_briefing(date: str = Path(pattern=r"^\d{4}-\d{2}-\d{2}$"), db: Database 
     if briefing is None:
         raise HTTPException(404, f"{date} 브리핑이 없습니다.")
     return briefing
+
+
+@router.get("/heatmap/latest")
+def latest_heatmap(db: Database = Depends(db_dep)) -> dict:
+    market_map = store.latest_market_map(db)
+    if market_map is None:
+        raise HTTPException(404, "아직 히트맵 데이터가 없습니다.")
+    return market_map
+
+
+@router.get("/events/upcoming")
+def upcoming_events(days: int = Query(60, ge=1, le=366), db: Database = Depends(db_dep)) -> list[dict]:
+    today = datetime.now(KST).date()
+    return store.upcoming_events(db, today.isoformat(), (today + timedelta(days=days)).isoformat())
+
+
+@router.get("/alerts")
+def recent_alerts(limit: int = Query(20, ge=1, le=100), db: Database = Depends(db_dep)) -> list[dict]:
+    return store.recent_alerts(db, limit)
 
 
 @router.get("/quotes/{ticker}/history")
@@ -136,7 +174,7 @@ def send_test_push(
     outcome = push.send(
         settings,
         subscription,
-        {"title": "🔔 알림 테스트", "body": "내일 아침 브리핑도 이렇게 도착해요.", "url": "/"},
+        {"title": "알림 테스트", "body": "내일 아침 브리핑도 이렇게 도착해요.", "url": "/"},
     )
     if outcome == "gone":
         store.remove_push_subscription(db, body.endpoint)

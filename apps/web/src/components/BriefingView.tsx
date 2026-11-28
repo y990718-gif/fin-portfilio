@@ -1,40 +1,27 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
 
-import type { Briefing, BriefingContent } from "../lib/api";
-import { editionDate, publishedTime } from "../lib/format";
-import { defaultTicker } from "../lib/market";
+import type { Briefing, BriefingContent, Quote } from "../lib/api";
+import { direction, editionDate, formatNumber, formatPct, publishedTime } from "../lib/format";
 import { Icon, type IconName } from "./Icon";
-import { MarketBoard, MarketStrip } from "./QuoteBoard";
 import { Rich } from "./Rich";
 
-/** 섹션 머리. 굵은 괘선 아래 아이콘과 제목을 둔다. */
-function Kicker({ icon, children }: { icon: IconName; children: ReactNode }) {
+/** 섹션 머리: 초록 아이콘 + 제목 */
+export function Kicker({
+  icon,
+  children,
+  note,
+}: {
+  icon: IconName;
+  children: ReactNode;
+  note?: ReactNode;
+}) {
   return (
     <h2 className="kicker">
       <Icon name={icon} />
       {children}
+      {note && <span className="kicker-note">{note}</span>}
     </h2>
-  );
-}
-
-/** 분야 해설: (있으면) 굵은 한 줄 결론 + 근거 줄글 */
-function Desk({
-  icon,
-  title,
-  takeaway,
-  lines,
-}: {
-  icon: IconName;
-  title: string;
-  takeaway?: string;
-  lines: string[];
-}) {
-  return (
-    <section>
-      <Kicker icon={icon}>{title}</Kicker>
-      {takeaway && <p className="takeaway">{takeaway}</p>}
-      <Lines lines={lines} />
-    </section>
   );
 }
 
@@ -50,41 +37,97 @@ function Lines({ lines }: { lines: string[] }) {
   );
 }
 
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
+// 분야마다 결론 옆에 붙일 시세 (야후 티커). 숫자는 AI 가 아니라 수집값
+const DESKS: {
+  key: "fx" | "stocks" | "rates_commodities";
+  title: string;
+  icon: IconName;
+  tickers: string[];
+}[] = [
+  { key: "fx", title: "환율", icon: "fx", tickers: ["KRW=X"] },
+  { key: "stocks", title: "증시", icon: "stocks", tickers: ["^KS11", "^IXIC"] },
+  { key: "rates_commodities", title: "금리·원자재", icon: "rates", tickers: ["^TNX", "CL=F"] },
+];
 
-interface Market {
-  ticker: string | null;
-  onSelect: (ticker: string) => void;
-}
-
-/** 오늘의 시세: 지표 그래프 + 막대표. 맨 위 지표 띠에서 고른 지표와 같은 선택을 쓴다 */
-function MarketSection({ briefing, market }: { briefing: Briefing; market: Market }) {
-  return (
-    <section className="market" id="market">
-      <Kicker icon="quotes">오늘의 시세</Kicker>
-      <MarketBoard quotes={briefing.quotes} selected={market.ticker} onSelect={market.onSelect} />
-    </section>
+/** 결론 옆 시세 한 칸. 오늘 브리핑이면 누르면 시장 탭의 그 지표 그래프로 간다 */
+function QuoteChip({ quote, linked }: { quote: Quote; linked: boolean }) {
+  const body = (
+    <>
+      <span className="chip-name">{quote.name}</span>
+      <span className="chip-value">{formatNumber(quote.price, quote.digits)}</span>
+      <span className={`chip-change ${direction(quote.change)}`}>{formatPct(quote)}</span>
+    </>
+  );
+  return linked ? (
+    <Link className="quote-chip" to={`/market?t=${encodeURIComponent(quote.ticker)}`}>
+      {body}
+    </Link>
+  ) : (
+    <span className="quote-chip">{body}</span>
   );
 }
 
-// 화면이 넓으면 왼쪽(기사)·오른쪽(시세표·용어·면접) 2단, 좁으면 한 줄로 세운다.
-// 좁은 화면의 순서는 styles.css 의 order 가 정한다.
-function FullEdition({
+function DeskCard({
+  desk,
+  content,
+  quotes,
+  linked,
+}: {
+  desk: (typeof DESKS)[number];
+  content: BriefingContent;
+  quotes: Quote[];
+  linked: boolean;
+}) {
+  const lines = content[desk.key];
+  // 한 줄 결론이 없는 옛 브리핑은 첫 줄을 결론 자리에 둔다
+  const takeaway = content.takeaways?.[desk.key] ?? lines[0];
+  const rest = content.takeaways?.[desk.key] ? lines : lines.slice(1);
+  const chips = desk.tickers.flatMap((t) => quotes.filter((q) => q.ticker === t));
+  return (
+    <article className="desk-card">
+      <header className="desk-head">
+        <h3>
+          <Icon name={desk.icon} />
+          {desk.title}
+        </h3>
+        <div className="desk-chips">
+          {chips.map((q) => (
+            <QuoteChip key={q.ticker} quote={q} linked={linked} />
+          ))}
+        </div>
+      </header>
+      {takeaway && (
+        <p className="takeaway">
+          <Rich text={takeaway} />
+        </p>
+      )}
+      {rest.length > 0 && (
+        <details className="why">
+          <summary>
+            근거 {rest.length}줄 보기
+            <Icon name="chevron" />
+          </summary>
+          <Lines lines={rest} />
+        </details>
+      )}
+    </article>
+  );
+}
+
+function FullBriefing({
   briefing,
   content,
-  market,
+  linked,
 }: {
   briefing: Briefing;
   content: BriefingContent;
-  market: Market;
+  linked: boolean;
 }) {
   return (
-    <div className="front">
-      <div className="front-main">
+    <div className="ai-body">
+      <div className="ai-main">
         <section className="lead">
-          <Kicker icon="summary">오늘의 3줄 요약</Kicker>
+          <Kicker icon="summary">한눈에</Kicker>
           {content.keywords && content.keywords.length > 0 && (
             <ul className="keywords" aria-label="오늘의 키워드">
               {content.keywords.map((word) => (
@@ -104,72 +147,70 @@ function FullEdition({
           </ol>
         </section>
 
-        <div className="desk">
-          <Desk icon="fx" title="환율" takeaway={content.takeaways?.fx} lines={content.fx} />
-          <Desk
-            icon="stocks"
-            title="증시"
-            takeaway={content.takeaways?.stocks}
-            lines={content.stocks}
-          />
-          <Desk
-            icon="rates"
-            title="금리·원자재"
-            takeaway={content.takeaways?.rates_commodities}
-            lines={content.rates_commodities}
-          />
-        </div>
+        <section className="desks">
+          <Kicker icon="quotes" note="결론 먼저, 근거는 눌러서">
+            분야별 한 줄
+          </Kicker>
+          <div className="desk-grid">
+            {DESKS.map((desk) => (
+              <DeskCard
+                key={desk.key}
+                desk={desk}
+                content={content}
+                quotes={briefing.quotes}
+                linked={linked}
+              />
+            ))}
+          </div>
+        </section>
 
         <section className="news">
-          <Kicker icon="news">주요 뉴스</Kicker>
+          <Kicker icon="news" note={`${content.top_news.length}건`}>
+            주요 뉴스
+          </Kicker>
           <ol className="articles">
-            {content.top_news.map((news, i) => (
+            {content.top_news.map((news) => (
               <li key={news.link} className="article">
-                <span className="article-no">{pad(i + 1)}</span>
-                <h3>
-                  {news.category && <span className="category">{news.category}</span>}
-                  {news.title}
-                </h3>
-                <div className="article-side">
-                  {news.image && (
-                    <img
-                      className="article-image"
-                      src={`/api/images/${news.image}`}
-                      alt=""
-                      width={640}
-                      height={336}
-                      loading="lazy"
-                      decoding="async"
-                      onError={(e) => (e.currentTarget.hidden = true)}
-                    />
-                  )}
-                  <aside className="margin-note">
-                    <p className="note-label">은행원 관점</p>
-                    <p>
-                      <Rich text={news.bank_view} />
-                    </p>
-                  </aside>
+                <div className="article-main">
+                  <h3>
+                    {news.category && <span className="category">{news.category}</span>}
+                    {news.title}
+                  </h3>
+                  <p className="article-text">
+                    <Rich text={news.summary} />
+                  </p>
                 </div>
-                <p className="article-text">
-                  <Rich text={news.summary} />
+                {news.image && (
+                  <img
+                    className="article-thumb"
+                    src={`/api/images/${news.image}`}
+                    alt=""
+                    width={640}
+                    height={336}
+                    loading="lazy"
+                    decoding="async"
+                    onError={(e) => (e.currentTarget.hidden = true)}
+                  />
+                )}
+                <p className="margin-note">
+                  <span className="note-label">은행원 관점</span>
+                  <Rich text={news.bank_view} />
                 </p>
                 <a className="article-link" href={news.link} target="_blank" rel="noreferrer">
-                  원문 보기 · {news.source}
+                  원문 · {news.source}
                   <Icon name="external" />
                 </a>
               </li>
             ))}
           </ol>
         </section>
+      </div>
 
+      <aside className="ai-rail">
         <section className="bank">
           <Kicker icon="bank">은행·금융권 이슈</Kicker>
           <Lines lines={content.bank_issues} />
         </section>
-      </div>
-
-      <div className="front-rail">
-        <MarketSection briefing={briefing} market={market} />
 
         <section className="term">
           <Kicker icon="term">오늘의 경제 용어</Kicker>
@@ -197,21 +238,21 @@ function FullEdition({
             </ol>
           </div>
         </section>
-      </div>
+      </aside>
     </div>
   );
 }
 
-/** GPT 요약이 실패한 날: 시세와 헤드라인만 보여 준다. */
-function FallbackEdition({ briefing, market }: { briefing: Briefing; market: Market }) {
+/** GPT 요약이 실패한 날: 헤드라인만 보여 준다. 시세는 시장 탭에 그대로 있다 */
+function FallbackBriefing({ briefing }: { briefing: Briefing }) {
   return (
-    <div className="front">
-      <div className="front-main">
+    <div className="ai-body">
+      <div className="ai-main">
         <section className="notice">
           <Icon name="alert" />
           <div>
-            <h2>AI 요약 없이 원자료만 보여 드려요</h2>
-            <p>오늘은 요약을 만들지 못했어요. 헤드라인과 시세만 확인해 주세요.</p>
+            <h2>AI 요약 없이 원자료만 있어요</h2>
+            <p>이날은 요약을 만들지 못했어요. 헤드라인과 시세만 확인해 주세요.</p>
           </div>
         </section>
         <section className="news">
@@ -228,51 +269,45 @@ function FallbackEdition({ briefing, market }: { briefing: Briefing; market: Mar
           </ul>
         </section>
       </div>
-      <div className="front-rail">
-        <MarketSection briefing={briefing} market={market} />
-      </div>
     </div>
   );
 }
 
-export function BriefingView({ briefing }: { briefing: Briefing }) {
+/** AI 브리핑 한 장. linked 면 시세 칸이 시장 탭으로 이어진다 (오늘 브리핑) */
+export function BriefingView({
+  briefing,
+  linked = false,
+}: {
+  briefing: Briefing;
+  linked?: boolean;
+}) {
   const content = briefing.content;
-  const [picked, setPicked] = useState<string | null>(null);
-  const market: Market = {
-    ticker: picked ?? defaultTicker(briefing.quotes),
-    onSelect: setPicked,
-  };
-
-  // 맨 위 띠에서 고르면 그래프가 화면 밖일 때 그래프 자리로 내려 준다
-  function selectFromStrip(ticker: string) {
-    setPicked(ticker);
-    const section = document.getElementById("market");
-    const top = section?.getBoundingClientRect().top ?? 0;
-    if (section && (top < 0 || top > window.innerHeight * 0.6)) {
-      section.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }
-
   return (
     <article className="briefing">
-      <header className="edition">
+      <header className="ai-head">
+        <p className="ai-badge">
+          <Icon name="ai" />
+          AI 브리핑
+        </p>
         <h1>{editionDate(briefing.date)}</h1>
         <p className="edition-meta">
           <span>{briefing.date.slice(0, 4)}년</span>
           <span>{publishedTime(briefing.created_at)} 발행</span>
-          <span>{content ? "AI 요약판" : "원자료판"}</span>
+          {briefing.model && <span>{briefing.model} 요약</span>}
+        </p>
+        <p className="ai-note">
+          <Icon name="info" />
+          <span>
+            뉴스와 시세를 AI가 읽고 쓴 요약이에요. 숫자와 링크는 수집한 값 그대로이고, 원자료
+            그래프는 {linked ? <Link to="/market">시장 탭</Link> : "아래 이날의 시세"}에 있어요.
+          </span>
         </p>
       </header>
-      <MarketStrip quotes={briefing.quotes} selected={market.ticker} onSelect={selectFromStrip} />
       {content ? (
-        <FullEdition briefing={briefing} content={content} market={market} />
+        <FullBriefing briefing={briefing} content={content} linked={linked} />
       ) : (
-        <FallbackEdition briefing={briefing} market={market} />
+        <FallbackBriefing briefing={briefing} />
       )}
-      <footer className="colophon">
-        숫자와 링크는 수집한 원자료 그대로 싣습니다
-        {briefing.model && ` · 요약 ${briefing.model}`}
-      </footer>
     </article>
   );
 }

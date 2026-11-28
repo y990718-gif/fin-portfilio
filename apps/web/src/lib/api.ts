@@ -102,10 +102,80 @@ function quoteHistory(ticker: string): Promise<Quote[]> {
   return pending;
 }
 
+/** 나스닥 100 히트맵 한 종목. 숫자는 Nasdaq 이 준 값 그대로 */
+export interface MarketMapItem {
+  symbol: string;
+  name: string;
+  sector: string;
+  market_cap: number;
+  price: number | null;
+  change: number | null;
+  change_pct: number;
+}
+
+export interface MarketMap {
+  index: string;
+  /** 현지 거래일 */
+  trade_date: string;
+  items: MarketMapItem[];
+}
+
+/** 일정: FOMC·금통위·실적 발표. date 는 한국 날짜 */
+export interface MarketEvent {
+  key: string;
+  kind: "fomc" | "bok" | "earnings";
+  title: string;
+  date: string;
+  time_label?: string;
+  note?: string;
+  source?: string;
+  estimated?: boolean;
+  company?: string;
+}
+
+/** GPT 가 고른 긴급 이슈 */
+export interface Alert {
+  headline: string;
+  why: string;
+  category: string;
+  title: string;
+  source: string;
+  link: string;
+  created_at: string;
+}
+
+export interface BriefingRange {
+  count: number;
+  first: string | null;
+  last: string | null;
+}
+
+// 오늘 브리핑은 AI 브리핑·시장 탭이 함께 쓰므로 잠깐 담아 둔다 (아침에 새로 나오므로 5분만)
+let latestCache: { at: number; pending: Promise<Briefing> } | null = null;
+
+function latestBriefing(): Promise<Briefing> {
+  if (!latestCache || Date.now() - latestCache.at > 5 * 60_000) {
+    const pending = request<Briefing>("/api/briefings/latest");
+    pending.catch(() => (latestCache = null));
+    latestCache = { at: Date.now(), pending };
+  }
+  return latestCache.pending;
+}
+
 export const api = {
-  latestBriefing: () => request<Briefing>("/api/briefings/latest"),
+  latestBriefing,
   briefing: (date: string) => request<Briefing>(`/api/briefings/${date}`),
-  briefings: (limit = 60) => request<BriefingSummary[]>(`/api/briefings?limit=${limit}`),
+  /** 최신순. before 를 주면 그날보다 앞선 것 (무한 스크롤 다음 쪽) */
+  briefings: (limit = 60, before?: string) =>
+    request<BriefingSummary[]>(`/api/briefings?limit=${limit}${before ? `&before=${before}` : ""}`),
+  briefingRange: () => request<BriefingRange>("/api/briefings/range"),
+  nearestBriefings: (date: string) =>
+    request<{ exact: boolean; before: string | null; after: string | null }>(
+      `/api/briefings/nearest?date=${date}`,
+    ),
+  heatmap: () => request<MarketMap>("/api/heatmap/latest"),
+  events: (days = 60) => request<MarketEvent[]>(`/api/events/upcoming?days=${days}`),
+  alerts: (limit = 20) => request<Alert[]>(`/api/alerts?limit=${limit}`),
   quoteHistory,
 };
 

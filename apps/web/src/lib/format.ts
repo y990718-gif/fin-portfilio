@@ -64,3 +64,33 @@ export function publishedTime(iso: string): string {
     minute: "2-digit",
   });
 }
+
+/** 오늘 날짜(한국 시간) → "2026-11-29" */
+export function todayKst(now = new Date()): string {
+  return now.toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
+}
+
+/** 오늘(한국 시간)부터 그날까지 며칠 남았는지. 오늘 0, 내일 1 */
+export function daysUntil(date: string, now = new Date()): number {
+  const toUtc = (d: string) => {
+    const [y, m, day] = d.split("-").map(Number);
+    return Date.UTC(y, m - 1, day);
+  };
+  return Math.round((toUtc(date) - toUtc(todayKst(now))) / 86_400_000);
+}
+
+/** 0 → "오늘", 1 → "내일", 5 → "D-5" */
+export function dDayLabel(days: number): string {
+  return days === 0 ? "오늘" : days === 1 ? "내일" : `D-${days}`;
+}
+
+/** 저장 시각(UTC ISO) → "11월 29일 오전 2:05" (한국 시간) */
+export function shortDateTime(iso: string): string {
+  return new Date(iso).toLocaleString("ko-KR", {
+    timeZone: "Asia/Seoul",
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}

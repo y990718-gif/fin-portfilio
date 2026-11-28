@@ -10,7 +10,8 @@ from datetime import datetime
 from openai import OpenAI
 from pymongo.database import Database
 
-from . import images, notion, push, store, summarize
+from . import images, issues, notion, push, store, summarize
+from .collect.heatmap import fetch_nasdaq100
 from .collect.market import fetch_quotes
 from .collect.news import fetch_news
 from .config import KST, Settings
@@ -19,6 +20,20 @@ from .markdown import briefing_markdown
 WEEKDAYS = "월화수목금토일"
 # AI 요약이 실패했을 때 앱에 대신 보여 줄 헤드라인 수
 FALLBACK_HEADLINES = 20
+
+
+def _refresh_extras(db: Database, now: datetime) -> None:
+    """히트맵과 일정. 실패해도 브리핑은 계속 만든다."""
+    try:
+        market_map = fetch_nasdaq100()
+        if market_map:
+            store.save_market_map(db, market_map, now)
+    except Exception as e:
+        print(f"[pipeline] 히트맵 건너뜀: {e}")
+    try:
+        issues.refresh_events(db, now)
+    except Exception as e:
+        print(f"[pipeline] 일정 갱신 건너뜀: {e}")
 
 
 def run_once(
@@ -38,6 +53,7 @@ def run_once(
     print(f"[pipeline] 시세 {len(quotes)}개, 뉴스 {len(articles)}건 수집")
     store.save_quotes(db, quotes, now)
     store.save_articles(db, date_iso, articles, now)
+    _refresh_extras(db, now)
 
     content, error = None, None
     if settings.openai_api_key:

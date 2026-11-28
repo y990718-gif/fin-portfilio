@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi.testclient import TestClient
 
@@ -135,3 +135,58 @@ def test_빌드된_웹을_함께_서빙한다(tmp_path, settings):
     # dist 바깥 파일은 인코딩된 ../ 로도 읽을 수 없다
     assert client.get("/%2e%2e/secret.env").text == "<html>app</html>"
     assert client.get("/assets/%2e%2e/%2e%2e/secret.env").text == "<html>app</html>"
+
+
+def test_목록은_before_로_다음_쪽을_받고_범위와_가까운_날짜를_알려_준다(client, db):
+    db.briefings.insert_many([_briefing(d) for d in ("2026-10-23", "2026-10-26", "2026-10-27")])
+
+    first = client.get("/api/briefings?limit=2").json()
+    assert [b["date"] for b in first] == ["2026-10-27", "2026-10-26"]
+    second = client.get(f"/api/briefings?limit=2&before={first[-1]['date']}").json()
+    assert [b["date"] for b in second] == ["2026-10-23"]
+    assert client.get("/api/briefings?before=bad").status_code == 422
+
+    assert client.get("/api/briefings/range").json() == {
+        "count": 3,
+        "first": "2026-10-23",
+        "last": "2026-10-27",
+    }
+    # 10-24·25 는 주말이라 없다
+    assert client.get("/api/briefings/nearest?date=2026-10-25").json() == {
+        "exact": False,
+        "before": "2026-10-23",
+        "after": "2026-10-26",
+    }
+    assert client.get("/api/briefings/nearest?date=2026-10-26").json()["exact"] is True
+
+
+def test_히트맵_일정_긴급이슈_API(client, db):
+    assert client.get("/api/heatmap/latest").status_code == 404
+    db.market_maps.insert_many(
+        [
+            {"index": "NDX", "trade_date": "2026-11-26", "items": []},
+            {"index": "NDX", "trade_date": "2026-11-27", "items": [{"symbol": "AAPL"}]},
+        ]
+    )
+    assert client.get("/api/heatmap/latest").json()["trade_date"] == "2026-11-27"
+
+    today = datetime.now(KST).date()
+    db.events.insert_many(
+        [
+            {"key": "past", "date": (today - timedelta(days=1)).isoformat(), "title": "지난 일"},
+            {
+                "key": "soon",
+                "date": (today + timedelta(days=1)).isoformat(),
+                "title": "내일 일",
+                "reminded_for": "x",
+            },
+            {"key": "far", "date": (today + timedelta(days=90)).isoformat(), "title": "먼 일"},
+        ]
+    )
+    upcoming = client.get("/api/events/upcoming?days=30").json()
+    assert [e["key"] for e in upcoming] == ["soon"] and "reminded_for" not in upcoming[0]
+
+    db.alerts.insert_one(
+        {"headline": "긴급", "link": "https://example.com/a", "created_at": datetime.now(KST)}
+    )
+    assert client.get("/api/alerts").json()[0]["headline"] == "긴급"

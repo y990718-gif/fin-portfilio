@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pymongo import DESCENDING
+from pymongo import ASCENDING, DESCENDING
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
@@ -60,10 +60,12 @@ def get_briefing(db: Database, date_iso: str) -> dict | None:
     return db.briefings.find_one({"date": date_iso}, _BRIEFING_PUBLIC)
 
 
-def list_briefings(db: Database, limit: int) -> list[dict]:
+def list_briefings(db: Database, limit: int, before: str | None = None) -> list[dict]:
+    """최신순 목록. before(YYYY-MM-DD)를 주면 그날보다 앞선 것만 (무한 스크롤의 다음 쪽)."""
     fields = {"_id": 0, "date": 1, "title": 1, "status": 1, "content.summary": 1}
     quote_fields = {f"quotes.{key}": 1 for key in ("ticker", "name", "change_pct")}
-    cursor = db.briefings.find({}, fields | quote_fields).sort("date", DESCENDING).limit(limit)
+    query = {"date": {"$lt": before}} if before else {}
+    cursor = db.briefings.find(query, fields | quote_fields).sort("date", DESCENDING).limit(limit)
     return [
         {
             "date": doc["date"],
@@ -74,6 +76,28 @@ def list_briefings(db: Database, limit: int) -> list[dict]:
         }
         for doc in cursor
     ]
+
+
+def briefing_range(db: Database) -> dict:
+    """쌓인 브리핑 수와 처음·마지막 날짜. 날짜 고르기의 범위로 쓴다."""
+    first = db.briefings.find_one({}, {"date": 1}, sort=[("date", ASCENDING)])
+    last = db.briefings.find_one({}, {"date": 1}, sort=[("date", DESCENDING)])
+    return {
+        "count": db.briefings.count_documents({}),
+        "first": first["date"] if first else None,
+        "last": last["date"] if last else None,
+    }
+
+
+def nearest_briefings(db: Database, date_iso: str) -> dict:
+    """그날 브리핑이 있는지(exact)와, 없을 때(주말·휴일) 쓸 바로 앞·뒤 날짜."""
+    before = db.briefings.find_one({"date": {"$lt": date_iso}}, {"date": 1}, sort=[("date", DESCENDING)])
+    after = db.briefings.find_one({"date": {"$gt": date_iso}}, {"date": 1}, sort=[("date", ASCENDING)])
+    return {
+        "exact": db.briefings.count_documents({"date": date_iso}, limit=1) > 0,
+        "before": before["date"] if before else None,
+        "after": after["date"] if after else None,
+    }
 
 
 def quote_history(db: Database, ticker: str, days: int) -> list[dict]:
@@ -120,3 +144,67 @@ def get_push_subscription(db: Database, endpoint: str) -> dict | None:
 
 def all_push_subscriptions(db: Database) -> list[dict]:
     return list(db.push_subscriptions.find({}, {"_id": 0}))
+
+
+# ── 히트맵 · 일정 · 긴급 이슈 ─────────────────────────────
+
+
+def save_market_map(db: Database, market_map: dict, now: datetime) -> None:
+    db.market_maps.replace_one(
+        {"index": market_map["index"], "trade_date": market_map["trade_date"]},
+        {**market_map, "collected_at": now},
+        upsert=True,
+    )
+
+
+def latest_market_map(db: Database, index: str = "NDX") -> dict | None:
+    return db.market_maps.find_one({"index": index}, {"_id": 0}, sort=[("trade_date", DESCENDING)])
+
+
+def upsert_events(db: Database, events: list[dict], now: datetime) -> None:
+    """같은 key 는 덮어쓴다. 이미 보낸 하루 전 알림 기록(reminded_for)은 남긴다."""
+    for event in events:
+        db.events.update_one({"key": event["key"]}, {"$set": {**event, "updated_at": now}}, upsert=True)
+
+
+def upcoming_events(db: Database, from_date: str, to_date: str) -> list[dict]:
+    query = {"date": {"$gte": from_date, "$lte": to_date}}
+    return list(
+        db.events.find(query, {"_id": 0, "reminded_for": 0}).sort([("date", ASCENDING), ("at", ASCENDING)])
+    )
+
+
+def events_to_remind(db: Database, day: str) -> list[dict]:
+    """그날 일정 가운데 아직 하루 전 알림을 보내지 않은 것."""
+    return list(db.events.find({"date": day, "reminded_for": {"$ne": day}}, {"_id": 0}))
+
+
+def mark_reminded(db: Database, keys: list[str], day: str) -> None:
+    db.events.update_many({"key": {"$in": keys}}, {"$set": {"reminded_for": day}})
+
+
+def unseen_links(db: Database, links: list[str], now: datetime) -> list[str]:
+    """처음 보는 기사 링크만 돌려주고, 모두 본 것으로 적어 둔다."""
+    seen = {d["link"] for d in db.watch_seen.find({"link": {"$in": links}}, {"link": 1})}
+    fresh = [link for link in dict.fromkeys(links) if link not in seen]
+    if fresh:
+        db.watch_seen.insert_many([{"link": link, "seen_at": now} for link in fresh], ordered=False)
+    return fresh
+
+
+def watch_started(db: Database) -> bool:
+    """감시를 한 번이라도 돌린 적이 있는지. 처음에는 쌓여 있던 기사로 알림을 보내지 않으려고 쓴다."""
+    return db.watch_seen.count_documents({}, limit=1) > 0
+
+
+def save_alert(db: Database, alert: dict) -> bool:
+    try:
+        db.alerts.insert_one(dict(alert))
+        return True
+    except DuplicateKeyError:
+        return False
+
+
+def recent_alerts(db: Database, limit: int, since: datetime | None = None) -> list[dict]:
+    query = {"created_at": {"$gte": since}} if since else {}
+    return list(db.alerts.find(query, {"_id": 0}).sort("created_at", DESCENDING).limit(limit))
