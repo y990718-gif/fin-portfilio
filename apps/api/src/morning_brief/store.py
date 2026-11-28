@@ -17,6 +17,9 @@ MAX_PUSH_SUBSCRIPTIONS = 20
 # API 로 내보낼 때 숨기는 필드. error 는 서버 로그 확인용이다.
 _BRIEFING_PUBLIC = {"_id": 0, "error": 0}
 
+# 지난 브리핑 목록에 그날의 등락률을 함께 내보낼 지표 (코스피, 원/달러)
+LIST_TICKERS = ("^KS11", "KRW=X")
+
 
 def save_quotes(db: Database, quotes: list[Quote], now: datetime) -> None:
     for q in quotes:
@@ -53,17 +56,16 @@ def get_briefing(db: Database, date_iso: str) -> dict | None:
 
 
 def list_briefings(db: Database, limit: int) -> list[dict]:
-    cursor = (
-        db.briefings.find({}, {"_id": 0, "date": 1, "title": 1, "status": 1, "content.summary": 1})
-        .sort("date", DESCENDING)
-        .limit(limit)
-    )
+    fields = {"_id": 0, "date": 1, "title": 1, "status": 1, "content.summary": 1}
+    quote_fields = {f"quotes.{key}": 1 for key in ("ticker", "name", "change_pct")}
+    cursor = db.briefings.find({}, fields | quote_fields).sort("date", DESCENDING).limit(limit)
     return [
         {
             "date": doc["date"],
             "title": doc["title"],
             "status": doc["status"],
             "headline": ((doc.get("content") or {}).get("summary") or [None])[0],
+            "market": [q for t in LIST_TICKERS for q in doc.get("quotes", []) if q.get("ticker") == t],
         }
         for doc in cursor
     ]
