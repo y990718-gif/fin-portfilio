@@ -68,16 +68,18 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 | `apps/api/src/morning_brief/api/routes.py` | 앱이 부르는 API (`/api/...`) |
 | `apps/api/src/morning_brief/push.py` · `worker.py` | 아이폰 알림 발송, 평일 아침 예약 실행 |
 | `apps/api/src/morning_brief/notion.py` | (선택) Notion 게시. `NOTION_*` 값이 있을 때만 |
-| `apps/web/src/components/BriefingView.tsx` | 브리핑 화면의 카드 구성 |
+| `apps/web/src/components/BriefingView.tsx` | 브리핑 화면 구성. 넓은 화면은 기사 단(`front-main`)·오른쪽 단(`front-rail`) 2단 |
+| `apps/web/src/components/Icon.tsx` · `src/assets/` | 직접 그린 SVG 아이콘(`icons/`)과 로고(`brand/mark.svg`) |
 | `apps/web/src/pages/` | 오늘 · 지난 브리핑 · 설정 화면 |
-| `apps/web/src/styles.css` | 색·간격. 맨 위 변수만 바꾸면 전체에 반영 |
+| `apps/web/src/styles.css` | 색·글꼴·간격. 맨 위 변수만 바꾸면 전체에 반영. 좁은 화면의 섹션 순서는 `order` |
 | `infra/home-server/` | 서버 컨테이너 설치·배포·운영 방법 |
 
 ### 브리핑에 항목을 추가할 때
 
 1. `summarize.py`의 `BriefingDraft`에 필드를 추가합니다. `Field(description=...)`이 곧 GPT에게 주는 지시입니다.
 2. `apps/web/src/lib/api.ts`의 `BriefingContent`에 같은 이름으로 추가합니다. **이미 쌓인 옛 브리핑에는 이 필드가 없으므로** `?`로 두고, 화면에서 없을 때를 처리합니다.
-3. `BriefingView.tsx`에 카드를, `markdown.py`(Notion용)에 같은 내용을 추가합니다.
+3. `BriefingView.tsx`에 섹션(`Kicker` + 아이콘)을, `markdown.py`(Notion용)에 같은 내용을 추가합니다.
+   좁은 화면에서 몇 번째에 보일지는 `styles.css`의 `order`로 정합니다.
 4. `apps/api/tests/test_summarize.py`의 `_draft()`에 값을 넣고 `pnpm check`로 검사합니다.
 
 ## 먼저 확인받을 것
@@ -91,6 +93,8 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 
 ## 개발 규칙
 
+- **화면에 이모지를 쓰지 않는다**: 아이콘은 `apps/web/src/assets/icons/`에 24×24 SVG로 그리고 `Icon`으로 씁니다. 색은 글자색을 따릅니다.
+  디자인은 "조간 신문 + 은행 장부" 콘셉트입니다(종이색 바탕, 괘선, 제목 명조, 숫자 고정폭). 카드·그림자·둥근 모서리를 다시 들이지 않습니다.
 - **숫자는 AI가 만들지 않는다**: 시세 표는 코드가 직접 그립니다(`QuoteBoard.tsx`, `markdown.quote_line`). GPT에게는 제공한 숫자만 쓰도록 지시합니다.
 - **링크도 AI가 만들지 않는다**: GPT는 기사 번호(`article_id`)만 고르고, 코드가 실제 링크를 붙입니다(`summarize.attach_links`).
 - **일부가 실패해도 브리핑은 나온다**: 시세·뉴스 출처 하나가 실패하면 건너뜁니다. GPT가 실패하면 `status: "fallback"`으로 시세와 헤드라인만 저장합니다.
