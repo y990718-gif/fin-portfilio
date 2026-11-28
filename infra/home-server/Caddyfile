@@ -1,0 +1,65 @@
+# fin-brief 앞단. deploy.sh 가 /etc/caddy/Caddyfile 로 복사하고 다시 불러온다
+# 인터넷 → Tailscale Funnel(HTTPS) → 여기 127.0.0.1:8080 → 화면(dist)은 직접, /api/* 는 FastAPI 127.0.0.1:8000
+# 앱 코드를 고쳐도 압축·보안 헤더·털기 주소 처리가 빠지지 않게 앞단에 둔다
+{
+	# HTTPS 는 Funnel 이 처리하므로 여기서는 HTTP 만 받음
+	auto_https off
+	servers {
+		# Funnel(tailscaled)이 같은 컨테이너 안에서 붙이는 X-Forwarded-For 를 믿음
+		trusted_proxies static 127.0.0.1/32 ::1/128
+	}
+}
+
+# 주소 이름(Host)은 가리지 않고 받되, 컨테이너 안(127.0.0.1)에서만 듣는다. Funnel 이 붙여 오는 이름은 fin-brief.<tailnet>.ts.net
+http://:8080 {
+	bind 127.0.0.1
+	encode zstd gzip
+
+	# 접속 로그는 journald 로 (journalctl -u caddy). Authorization, Cookie 헤더는 Caddy 가 기본으로 가림
+	log {
+		output stdout
+		format json
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		-Server
+	}
+
+	# 흔한 털기 주소(워드프레스, PHP, .env, .git, 관리 도구). 이 앱에는 없는 주소라 화면을 돌려주지 않고 바로 404
+	@scanner path *.php *.php5 *.php7 *.phtml *.asp *.aspx *.jsp *.cgi *.env /wp-* /wordpress* /xmlrpc* /.env* /.git* /.svn* /.hg* /.aws* /.ssh* /.docker* /.vscode* /.DS_Store /phpmyadmin* /pma* /myadmin* /cgi-bin/* /vendor/* /actuator* /server-status* /boaform* /HNAP1* /owa/* /autodiscover* /telescope* /_ignition* /solr/* /druid/* /console* /manager/html* /_vti_* /config.xml /config.json
+	handle @scanner {
+		respond 404
+	}
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	# Vite 가 파일 이름에 해시를 붙이므로 있는 assets 파일만 오래 캐시
+	@asset {
+		path /assets/*
+		file {
+			root /opt/morning-brief/apps/web/dist
+		}
+	}
+	handle @asset {
+		root * /opt/morning-brief/apps/web/dist
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# 홈 화면 앱 설정 파일. 확장자를 Caddy 가 몰라 text/plain 으로 나가므로 형식을 직접 정함
+	@manifest path /manifest.webmanifest
+	header @manifest Content-Type "application/manifest+json"
+
+	# 나머지 화면 주소(/briefings/2026-10-27 등)는 index.html 이 받아 React 가 그림. sw.js·manifest 도 매번 재검증
+	handle {
+		root * /opt/morning-brief/apps/web/dist
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

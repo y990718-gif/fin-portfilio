@@ -1,4 +1,7 @@
-"""빌드된 웹 화면(apps/web/dist)을 API 서버가 함께 서빙한다. 서버에 프로세스를 하나 덜 띄우기 위해서다."""
+"""빌드된 웹 화면(apps/web/dist)을 API 서버가 함께 서빙한다. 로컬 실행이나 앞단 없이 띄울 때 쓴다.
+
+홈서버에서는 앞단 Caddy(infra/home-server/Caddyfile)가 dist 를 직접 내보내고 /api/* 만 이 서버로 넘긴다.
+"""
 
 from __future__ import annotations
 

@@ -1,19 +1,21 @@
 # 홈서버 운영
 
-친구(김영웅)가 직접 운영해 보는 서버다. 가원의 홈서버 안 **LXD 컨테이너 `fin-brief`** 하나에 앱 전체(API·워커·
+친구(김영웅)가 직접 운영해 보는 서버다. 가원의 홈서버 안 **LXD 컨테이너 `fin-brief`** 하나에 앱 전체(앞단 Caddy·API·워커·
 뉴스 사진 저장소)가 들어 있고, 친구는 이 컨테이너 안에서 root 다. 호스트·컨테이너 생성은 가원이 관리한다.
 **가원의 작업물(Docker 의 포트폴리오·관리 패널)에 영향을 주지 않는 것이 원칙**이다 → 아래 "가원 작업물과의 경계".
 
 | 컨테이너 안에서 도는 것 | 하는 일 |
 |---|---|
-| `morning-brief-api` (systemd) | FastAPI. `/api/*` 와 빌드된 웹 화면을 `127.0.0.1:8000` 에서 서빙 |
+| `caddy` (systemd) | 앞단. `127.0.0.1:8080`. 화면(dist)은 직접 내보내고 `/api/*` 만 FastAPI 로. 압축(zstd·gzip)·보안 헤더·털기 주소 404·접속 로그. 설정은 레포 `infra/home-server/Caddyfile` |
+| `morning-brief-api` (systemd) | FastAPI. `127.0.0.1:8000` 에서 `/api/*` (Caddy 없이 띄울 때를 위해 화면 서빙도 남겨 둠) |
 | `morning-brief-worker` (systemd) | `BRIEF_CRON`(기본 평일 07:30 KST)에 브리핑을 만들고 알림을 보냄 |
 | `garage` (systemd) | 뉴스 대표 사진 저장소(S3 호환). 컨테이너 안 `127.0.0.1:3900` 에만 열림 |
 | GitHub Actions 러너 (`github-runner` 사용자, 라벨 `fin-brief`) | `main` 에 머지되면 `deploy.sh` 실행 |
 
 ```
 아이폰 ──HTTPS──> https://fin-brief.tailbc6588.ts.net   (fin-brief 안 Tailscale Funnel, 영웅 서버 전용 tailnet)
-                   └─> fin-brief 127.0.0.1:8000 (api)
+                   └─> Caddy 127.0.0.1:8080 ─┬─ 화면(apps/web/dist) 직접
+                                             └─ /api/* ─> FastAPI 127.0.0.1:8000
 
 fin-brief ──인터넷만──> MongoDB Atlas(친구 계정) · OpenAI · 시세·뉴스 · Apple 푸시
           (집 LAN·호스트·tailnet·가원 Docker 망으로는 나갈 수 없다)
@@ -62,6 +64,11 @@ curl -LsSf https://astral.sh/uv/0.9.26/install.sh | env UV_INSTALL_DIR=/usr/loca
 curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs  # Node 22
 corepack enable                                                                          # pnpm
 curl -fsSL https://tailscale.com/install.sh | sh                                         # Tailscale (접속용)
+
+# Caddy (앞단). 공식 패키지 저장소. 설정 파일은 deploy.sh 가 레포의 Caddyfile 로 넣는다
+curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt -o /etc/apt/sources.list.d/caddy-stable.list
+apt-get update && apt-get install -y caddy
 ```
 
 ### 2. 서비스 사용자와 코드
@@ -166,6 +173,11 @@ bash /opt/morning-brief/infra/home-server/deploy.sh
 # 로그
 journalctl -u morning-brief-worker -f        # 아침 생성 로그, 다음 실행 시각
 journalctl -u morning-brief-api -n 100
+journalctl -u caddy -n 50 -o cat             # 접속 로그 (JSON). 털기 주소는 status 404 로 남는다
+
+# Caddy 설정만 바꿨을 때 (배포 없이)
+caddy validate --config /opt/morning-brief/infra/home-server/Caddyfile --adapter caddyfile \
+  && install -m 644 /opt/morning-brief/infra/home-server/Caddyfile /etc/caddy/Caddyfile && systemctl reload caddy
 
 # 지금 한 번 만들기 (알림까지 보냄. 알림 없이: run --no-push)
 sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
@@ -241,12 +253,13 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
 ```bash
 # 호스트에서. 링크는 시크릿 창에서 가원 GitHub(wongakim-99)로 로그인해 승인한다 (포트폴리오 계정 gwinvade99 가 아니다)
 lxc exec fin-brief -- tailscale up --ssh --hostname=fin-brief
-lxc exec fin-brief -- tailscale funnel --bg http://127.0.0.1:8000
+lxc exec fin-brief -- tailscale funnel --bg http://127.0.0.1:8080   # Caddy
 # 처음 한 번 "Funnel is not enabled" 링크가 나오면 같은 계정으로 열어 Enable Funnel (HTTPS 인증서도 함께 켜진다)
 ```
 
 지나온 길: 2026-11-28 호스트 Funnel `:10000` → 같은 날 가원 tailnet 의 임시 컨테이너 `fin-edge`(`morning-brief`)
-→ 2026-11-29 지금 구성. `fin-edge`·호스트 `127.0.0.1:8100` 중계는 지웠다.
+→ 2026-11-29 지금 구성. `fin-edge`·호스트 `127.0.0.1:8100` 중계는 지웠다. 같은 날 Funnel 대상을 FastAPI(8000)에서
+Caddy(8080)로 바꿨다 (압축·보안 헤더·털기 주소 404 를 앱 밖에서 맡기려고).
 
 ### 사진 저장소 (`fin-brief` 안 Garage)
 

@@ -11,7 +11,7 @@ WorkingDirectory=/opt/morning-brief/apps/api
 EnvironmentFile=/etc/morning-brief/app.env
 Environment=PYTHONUNBUFFERED=1
 Environment=WEB_DIST=/opt/morning-brief/apps/web/dist
-# 외부 공개는 리버스 프록시(HTTPS)가 맡고, 앱은 서버 안에서만 연다
+# 외부 공개는 Funnel(HTTPS) → Caddy(127.0.0.1:8080)가 맡고, 앱은 서버 안에서만 연다. WEB_DIST 는 Caddy 없이 띄울 때를 위한 것
 ExecStart=/opt/morning-brief/apps/api/.venv/bin/uvicorn morning_brief.api:app --host 127.0.0.1 --port 8000 --proxy-headers
 Restart=on-failure
 RestartSec=5
