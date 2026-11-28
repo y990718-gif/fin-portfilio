@@ -18,10 +18,12 @@ _B64URL = r"^[A-Za-z0-9_\-=]+$"
 
 
 def db_dep() -> Database:
+    """FastAPI 의존성: 요청마다 같은 DB 핸들을 넘긴다. 시험에서는 dependency_overrides 로 가짜 DB 를 끼운다."""
     return get_db()
 
 
 def settings_dep() -> Settings:
+    """FastAPI 의존성: 설정. 시험에서는 dependency_overrides 로 시험용 설정을 끼운다."""
     return get_settings()
 
 

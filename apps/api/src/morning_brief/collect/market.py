@@ -70,6 +70,7 @@ class Quote:
 
 
 def fetch_quotes() -> list[Quote]:
+    """TICKERS 의 최근 10일 기록에서 마지막 두 종가로 전일 대비를 낸다. 실패하거나 기록이 모자란 지표는 건너뛴다."""
     quotes = []
     for group, name, ticker, digits in TICKERS:
         try:

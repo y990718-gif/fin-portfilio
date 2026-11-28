@@ -1,3 +1,5 @@
+"""나스닥 100 히트맵 수집 시험."""
+
 from __future__ import annotations
 
 from morning_brief.collect import heatmap

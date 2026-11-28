@@ -22,6 +22,7 @@ LIST_TICKERS = ("^KS11", "KRW=X")
 
 
 def save_quotes(db: Database, quotes: list[Quote], now: datetime) -> None:
+    """지표별 시세를 (ticker, trade_date) 기준으로 덮어쓴다. 같은 거래일을 다시 받아도 한 건이다."""
     for q in quotes:
         doc = q.to_doc()
         db.quotes.update_one(
@@ -32,6 +33,7 @@ def save_quotes(db: Database, quotes: list[Quote], now: datetime) -> None:
 
 
 def save_articles(db: Database, date_iso: str, articles: list[Article], now: datetime) -> None:
+    """처음 보는 기사만 넣는다. 링크 없는 기사는 중복을 가릴 수 없어 건너뛴다."""
     for a in articles:
         if not a.link:
             continue
@@ -53,10 +55,12 @@ def update_content(db: Database, date_iso: str, fields: dict) -> None:
 
 
 def latest_briefing(db: Database) -> dict | None:
+    """가장 최근 날짜의 브리핑. error 같은 내부 필드는 빼고 돌려준다."""
     return db.briefings.find_one({}, _BRIEFING_PUBLIC, sort=[("date", DESCENDING)])
 
 
 def get_briefing(db: Database, date_iso: str) -> dict | None:
+    """그날 브리핑. 없으면 None."""
     return db.briefings.find_one({"date": date_iso}, _BRIEFING_PUBLIC)
 
 
@@ -101,6 +105,7 @@ def nearest_briefings(db: Database, date_iso: str) -> dict:
 
 
 def quote_history(db: Database, ticker: str, days: int) -> list[dict]:
+    """한 지표의 최근 days 거래일 시세를 오래된 순으로 (그래프용)."""
     cursor = (
         db.quotes.find({"ticker": ticker}, {"_id": 0, "collected_at": 0})
         .sort("trade_date", DESCENDING)
@@ -135,14 +140,17 @@ def add_push_subscription(db: Database, subscription: dict, user_agent: str | No
 
 
 def remove_push_subscription(db: Database, endpoint: str) -> bool:
+    """기기 등록을 지운다. 지운 것이 있으면 True."""
     return db.push_subscriptions.delete_one({"endpoint": endpoint}).deleted_count > 0
 
 
 def get_push_subscription(db: Database, endpoint: str) -> dict | None:
+    """endpoint 로 등록된 기기 하나. 없으면 None."""
     return db.push_subscriptions.find_one({"endpoint": endpoint}, {"_id": 0})
 
 
 def all_push_subscriptions(db: Database) -> list[dict]:
+    """알림을 보낼 모든 기기."""
     return list(db.push_subscriptions.find({}, {"_id": 0}))
 
 
@@ -150,6 +158,7 @@ def all_push_subscriptions(db: Database) -> list[dict]:
 
 
 def save_market_map(db: Database, market_map: dict, now: datetime) -> None:
+    """히트맵을 (index, trade_date) 기준으로 통째로 덮어쓴다."""
     db.market_maps.replace_one(
         {"index": market_map["index"], "trade_date": market_map["trade_date"]},
         {**market_map, "collected_at": now},
@@ -158,6 +167,7 @@ def save_market_map(db: Database, market_map: dict, now: datetime) -> None:
 
 
 def latest_market_map(db: Database, index: str = "NDX") -> dict | None:
+    """가장 최근 거래일 히트맵."""
     return db.market_maps.find_one({"index": index}, {"_id": 0}, sort=[("trade_date", DESCENDING)])
 
 
@@ -168,6 +178,7 @@ def upsert_events(db: Database, events: list[dict], now: datetime) -> None:
 
 
 def upcoming_events(db: Database, from_date: str, to_date: str) -> list[dict]:
+    """from_date~to_date 사이 일정을 날짜·시각순으로. 알림 기록(reminded_for)은 빼고 돌려준다."""
     query = {"date": {"$gte": from_date, "$lte": to_date}}
     return list(
         db.events.find(query, {"_id": 0, "reminded_for": 0}).sort([("date", ASCENDING), ("at", ASCENDING)])
@@ -180,6 +191,7 @@ def events_to_remind(db: Database, day: str) -> list[dict]:
 
 
 def mark_reminded(db: Database, keys: list[str], day: str) -> None:
+    """하루 전 알림을 보냈다고 적어 둔다. 같은 날 다시 돌아도 또 알리지 않는다."""
     db.events.update_many({"key": {"$in": keys}}, {"$set": {"reminded_for": day}})
 
 
@@ -198,6 +210,7 @@ def watch_started(db: Database) -> bool:
 
 
 def save_alert(db: Database, alert: dict) -> bool:
+    """긴급 이슈를 저장한다. 이미 있는 링크면 False 라서 같은 기사를 두 번 알리지 않는다."""
     try:
         db.alerts.insert_one(dict(alert))
         return True
@@ -206,5 +219,6 @@ def save_alert(db: Database, alert: dict) -> bool:
 
 
 def recent_alerts(db: Database, limit: int, since: datetime | None = None) -> list[dict]:
+    """최근 긴급 이슈를 최신순으로 limit 개. since 를 주면 그 뒤 것만."""
     query = {"created_at": {"$gte": since}} if since else {}
     return list(db.alerts.find(query, {"_id": 0}).sort("created_at", DESCENDING).limit(limit))

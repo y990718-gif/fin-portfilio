@@ -58,6 +58,7 @@ def _published_ts(entry) -> float | None:
 
 
 def fetch_news() -> list[Article]:
+    """FEEDS 에서 MAX_AGE_HOURS 안의 기사를 출처별 상한까지 모은다. 같은 제목은 한 번만, 실패한 출처는 건너뛴다."""
     cutoff = time.time() - MAX_AGE_HOURS * 3600
     seen_titles = set()
     articles = []

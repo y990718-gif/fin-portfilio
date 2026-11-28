@@ -26,10 +26,12 @@ MAX_ALERTS = 3
 
 
 def refresh_events(db: Database, now: datetime) -> None:
+    """FOMC·금통위 공식 일정과 관심 기업 실적 예정일을 새로 받아 events 에 덮어쓴다."""
     store.upsert_events(db, central_bank_events() + earnings_events(now.date()), now)
 
 
 def remind_tomorrow(settings: Settings, db: Database, now: datetime | None = None) -> list[dict]:
+    """내일 일정 가운데 아직 안 알린 것을 한 번만 알리고 보낸 것으로 적는다. 갱신이 실패해도 저장된 일정으로 알린다."""
     now = now or datetime.now(KST)
     try:
         refresh_events(db, now)
@@ -93,6 +95,7 @@ def _watch_message(fresh: list[Article], known: list[str]) -> str:
 def pick_urgent(
     client: OpenAI, model: str, reasoning_effort: str | None, fresh: list[Article], known: list[str]
 ) -> list[UrgentPick]:
+    """WATCH_PROMPT 기준으로 GPT 가 새 기사 가운데 긴급 이슈를 고른다. 최대 MAX_ALERTS 개, 해석 못 하면 RuntimeError."""
     options = {"reasoning": {"effort": reasoning_effort}} if reasoning_effort else {}
     response = client.responses.parse(
         model=model,
@@ -116,6 +119,7 @@ def run_watch(
     client: OpenAI | None = None,
     send_push: bool = True,
 ) -> list[dict]:
+    """긴급 이슈 감시 한 번. 처음엔 기사를 본 것으로만 적고, 이후엔 FRESH_HOURS 안의 새 기사에서 최대 MAX_ALERTS 개를 알린다."""
     now = now or datetime.now(KST)
     first_run = not store.watch_started(db)
     articles = [a for a in fetch_news() if a.link]
@@ -133,6 +137,7 @@ def run_watch(
         return []
 
     client = client or OpenAI(api_key=settings.openai_api_key, timeout=300, max_retries=2)
+    # 같은 사건을 또 알리지 않게 최근 48시간 동안 알린 이슈 제목(최대 20개)을 GPT 에게 함께 보여 준다
     known = [a["headline"] for a in store.recent_alerts(db, 20, since=now - timedelta(hours=48))]
     # 감시는 하루에 여러 번 돌므로 생각을 짧게 시킨다
     picks = pick_urgent(client, settings.openai_model, "low", fresh, known)

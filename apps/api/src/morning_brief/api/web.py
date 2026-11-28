@@ -16,6 +16,7 @@ _IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}
 
 
 def mount_web(app: FastAPI, dist: Path) -> None:
+    """dist 안의 파일만 내보내고, 그 밖의 화면 주소는 index.html 로 돌려 React 가 그리게 한다."""
     root = dist.resolve()
     index = root / "index.html"
 

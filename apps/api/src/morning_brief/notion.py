@@ -59,6 +59,7 @@ def _block(kind: str, line: str) -> dict:
 
 
 def markdown_to_blocks(markdown: str) -> list[dict]:
+    """마크다운 줄을 Notion 블록(제목·목록·인용·구분선·문단)으로 바꾼다. 빈 줄은 버린다."""
     blocks = []
     for raw in markdown.splitlines():
         line = raw.strip()
@@ -98,6 +99,7 @@ def _database_props(database_id: str) -> tuple[str, str | None, bool]:
 
 
 def publish(title: str, date_iso: str, markdown: str) -> str:
+    """브리핑을 Notion 데이터베이스에 새 페이지로 올리고 주소를 돌려준다. 속성 이름은 DB 에서 읽어 맞춘다."""
     database_id = os.environ["NOTION_DATABASE_ID"]
     title_prop, date_prop, has_type = _database_props(database_id)
     properties = {title_prop: {"title": _text(title)}}

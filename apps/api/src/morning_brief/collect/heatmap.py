@@ -69,6 +69,7 @@ def parse_trade_date(as_of: str | None) -> str | None:
 
 
 def fetch_nasdaq100(session: requests.Session | None = None) -> dict | None:
+    """나스닥 100 구성 종목에 업종을 붙여 히트맵 문서로 만든다. 목록을 못 받거나 쓸 종목이 없으면 None."""
     session = session or requests.Session()
     try:
         listing = session.get(LIST_URL, headers=HEADERS, timeout=TIMEOUT).json()["data"]

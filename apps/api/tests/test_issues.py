@@ -1,3 +1,5 @@
+"""일정 수집·하루 전 알림과 긴급 이슈 감시 시험."""
+
 from __future__ import annotations
 
 from dataclasses import replace

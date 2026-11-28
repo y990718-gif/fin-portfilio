@@ -1,3 +1,5 @@
+"""뉴스 대표 이미지 찾기·줄이기·저장과 이미지 API 시험."""
+
 from __future__ import annotations
 
 import io

@@ -1,3 +1,5 @@
+"""예약(cron) 해석 시험."""
+
 from __future__ import annotations
 
 from datetime import datetime

@@ -1,3 +1,5 @@
+"""GPT 요약 입력·응답 처리와 지난 브리핑 채우기 시험."""
+
 from __future__ import annotations
 
 from types import SimpleNamespace

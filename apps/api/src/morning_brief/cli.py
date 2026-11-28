@@ -16,6 +16,7 @@ import sys
 
 
 def main() -> int:
+    """하위 명령을 실행하고 종료 코드(0 성공, 1 실패·원자료 대체)를 돌려준다. 모듈은 명령마다 필요한 것만 불러온다."""
     parser = argparse.ArgumentParser(prog="morning-brief")
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="브리핑을 지금 한 번 만든다")

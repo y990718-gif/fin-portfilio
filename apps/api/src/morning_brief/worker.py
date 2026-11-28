@@ -38,6 +38,7 @@ def _watch_job() -> None:
 
 
 def main() -> None:
+    """예약(BRIEF·REMIND·WATCH_CRON)을 걸고 계속 돈다. REMIND·WATCH 는 비워 두면 걸지 않는다."""
     settings = get_settings()
     trigger = parse_cron(settings.brief_cron)
     scheduler = BlockingScheduler(timezone=KST)

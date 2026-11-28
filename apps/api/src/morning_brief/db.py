@@ -23,11 +23,13 @@ from .config import Settings, get_settings
 
 
 def connect(settings: Settings) -> Database:
+    """MongoDB 에 연결한다. 시각은 시간대 포함(tz_aware)으로 받고, 10초 안에 서버를 못 찾으면 실패한다."""
     client = MongoClient(settings.mongodb_uri, tz_aware=True, serverSelectionTimeoutMS=10_000)
     return client[settings.mongodb_db]
 
 
 def ensure_indexes(db: Database) -> None:
+    """컬렉션별 중복 방지(unique) 인덱스와 watch_seen 사흘 자동 삭제(TTL)를 만든다. 이미 있으면 그대로 둔다."""
     db.briefings.create_index([("date", ASCENDING)], unique=True)
     db.quotes.create_index([("ticker", ASCENDING), ("trade_date", ASCENDING)], unique=True)
     db.articles.create_index([("link", ASCENDING)], unique=True)

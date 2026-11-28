@@ -1,3 +1,5 @@
+"""시험 공용 준비물: 가짜 MongoDB(mongomock), 시험용 설정, API 클라이언트, 시세·기사 예시."""
+
 from __future__ import annotations
 
 from dataclasses import replace

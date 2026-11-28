@@ -6,6 +6,7 @@ GROUPS = ("증시", "환율", "금리·원자재")
 
 
 def quote_line(q: dict) -> str:
+    """시세 한 줄 → "코스피: 2,650.12 (▲20.12, +0.77%) [2026-10-26]". 숫자는 GPT 가 아니라 이 코드가 만든다."""
     digits = q["digits"]
     arrow = "▲" if q["change"] > 0 else "▼" if q["change"] < 0 else "–"
     return (
@@ -25,6 +26,7 @@ def _section(title: str, content: dict, key: str) -> list[str]:
 
 
 def briefing_markdown(briefing: dict) -> str:
+    """브리핑 문서를 마크다운으로 바꾼다. AI 요약이 없으면(fallback) 헤드라인만 싣고, 시세는 항상 붙인다."""
     content = briefing.get("content")
     lines: list[str] = []
     if content:
