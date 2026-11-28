@@ -12,11 +12,8 @@
 | GitHub Actions 러너 (`github-runner` 사용자, 라벨 `fin-brief`) | `main` 에 머지되면 `deploy.sh` 실행 |
 
 ```
-[목표] 아이폰 ──HTTPS──> https://fin-brief.<친구 tailnet>.ts.net   (fin-brief 안 Tailscale Funnel, 친구 계정)
-                          └─> fin-brief 127.0.0.1:8000 (api)
-
-[지금, 임시] 아이폰 ──HTTPS──> https://morning-brief.tail7c7524.ts.net   (가원 관리 fin-edge 의 Funnel)
-                               └─> fin-edge 127.0.0.1:8100 ─LXD proxy─> 호스트 127.0.0.1:8100 ─LXD proxy─> fin-brief :8000
+아이폰 ──HTTPS──> https://fin-brief.tailbc6588.ts.net   (fin-brief 안 Tailscale Funnel, 영웅 서버 전용 tailnet)
+                   └─> fin-brief 127.0.0.1:8000 (api)
 
 fin-brief ──인터넷만──> MongoDB Atlas(친구 계정) · OpenAI · 시세·뉴스 · Apple 푸시
           (집 LAN·호스트·tailnet·가원 Docker 망으로는 나갈 수 없다)
@@ -33,8 +30,8 @@ fin-brief ──인터넷만──> MongoDB Atlas(친구 계정) · OpenAI · �
 | CPU·디스크 | `raw.lxc: lxc.cgroup2.cpu.weight = 10`(가원 쪽 100), `limits.disk.priority=0`(I/O 가중치 10). 바쁠 때 가원 쪽이 먼저 쓴다 |
 | 메모리 | `limits.memory=2GiB` hard. 넘치면 컨테이너 안에서만 프로세스가 죽는다 |
 | 디스크 용량 | LXD 저장소가 30GiB 고정 파일(`/var/snap/lxd/common/lxd/disks/default.img`)이라 다 차도 호스트 디스크는 그대로 |
-| 비용 | `OPENAI_API_KEY` 는 **친구 OpenAI 계정 키**를 쓴다 (2026-11-29 기준 가원 키가 들어 있어 교체 필요) |
-| 주소 | 가원 서비스와 다른 호스트 이름. 목표는 친구 tailnet 주소 (위 그림) |
+| 비용 | `OPENAI_API_KEY` 는 가원 키를 쓴다. 가원이 선의로 부담하기로 했다 (크레딧 충분). 월 한도는 가원 OpenAI 프로젝트에서 |
+| 주소·tailnet | 영웅 서버 전용 tailnet `tailbc6588`(가원 GitHub 계정 `wongakim-99` 로 관리). 가원 포트폴리오 tailnet(`tail7c7524`)·호스트 포트를 쓰지 않는다 |
 
 확인(2026-11-29): 컨테이너에서 가원 포트폴리오 MongoDB(27017)·MinIO(9000)·관리 패널(4000)·Postgres(5432),
 호스트 SSH(브리지·LAN), 공유기, gawon-dev(tailnet) 로의 연결이 모두 막힌다.
@@ -47,18 +44,13 @@ cat /sys/fs/cgroup/lxc.payload.fin-brief/cpu.weight   # 10
 
 ## 접속
 
-컨테이너는 가원의 tailnet 이 아니라 **친구 본인의 tailnet** 에 등록한다. 가원 쪽 기기(포트폴리오·관리 패널·Mac)와
-완전히 분리되고, 친구는 SSH 키 없이 Tailscale SSH 로 들어간다.
+영웅은 인프라를 몰라도 된다. Tailscale 을 포함한 서버 일은 가원이 한다.
 
-1. 친구: https://tailscale.com/download 에서 앱을 설치하고 본인 계정으로 가입·로그인한다 (Connected 확인).
-2. 가원(Mac): `ssh homeserver lxc exec fin-brief -- tailscale up --ssh --hostname=fin-brief`
-   → 나오는 `https://login.tailscale.com/a/…` 링크를 친구에게만 보낸다. 먼저 연 사람 계정에 붙는다.
-3. 친구: 링크를 열어 본인 계정으로 로그인 → Connect. 가원 터미널에 Success 가 뜨면 끝.
-4. 친구: https://login.tailscale.com/admin/machines → `fin-brief` → **Disable key expiry** (안 하면 180일 뒤 끊긴다).
-5. 접속: `ssh root@fin-brief`. 처음엔 `yes`, "Tailscale SSH requires an additional check" 가 나오면 링크로 로그인한다.
-   이름을 못 찾으면 Tailscale 앱에 보이는 `100.x` 주소로 접속한다.
-
-들어가면 root 이므로 아래 명령에 `sudo` 가 필요 없다.
+- 가원(Mac): `ssh homeserver lxc exec fin-brief -- bash` 로 들어간다 (root).
+- 컨테이너는 **영웅 서버 전용 tailnet `tailbc6588`** 에 있다. 가원 포트폴리오 tailnet(`tail7c7524`, gwinvade99)과
+  다른 계정(가원 GitHub `wongakim-99`)으로 만들어서 서로 보이지 않는다. 관리 화면: 그 GitHub 계정으로
+  https://login.tailscale.com/admin/machines . `--ssh` 로 켜 두었으므로 그 tailnet 에 기기를 추가하면 `ssh root@fin-brief` 도 된다.
+- 해야 할 것: 관리 화면 → `fin-brief` → **Disable key expiry** (안 하면 180일 뒤 공개 주소가 끊긴다).
 
 ## 처음 한 번 (컨테이너 안)
 
@@ -103,8 +95,7 @@ install -m 700 -o root -g root /opt/morning-brief/infra/home-server/morning-brie
   공백이나 `&` 가 든 값은 작은따옴표로 감싼다(`BRIEF_CRON='30 7 * * mon-fri'`).
 - `MONGODB_URI` 는 아래 4단계의 **서버 전용 사용자**로 만든다.
 - `MONGODB_DB=morning_brief` (로컬 개발용 `morning_brief_dev` 와 나눈다)
-- `OPENAI_API_KEY` 는 **친구 OpenAI 계정**에서 서버 전용 키로 발급하고 OpenAI 프로젝트에 월 사용 한도를 건다.
-  가원 계정 키를 넣지 않는다 (요금이 가원에게 나간다).
+- `OPENAI_API_KEY` 는 가원 OpenAI 계정의 서버 전용 키를 쓴다 (가원이 선의로 부담). OpenAI 프로젝트에 월 사용 한도를 건다.
 - `VAPID_PUBLIC_KEY`·`VAPID_PRIVATE_KEY` 는 5단계에서 만든다. **한 번 정하면 바꾸지 않는다.** 바꾸면 모든 기기가 알림을 다시 켜야 한다.
 - `WEB_DIST` 는 적지 않는다. 서비스 파일이 넣는데, env 파일에 빈 줄로라도 있으면 그 값이 이긴다.
 
@@ -185,7 +176,7 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
   /opt/morning-brief/apps/api/.venv/bin/morning-brief backfill --limit 60'   # 미리보기: --dry-run --limit 1
 ```
 
-아이폰에서는 `https://morning-brief.tail7c7524.ts.net` 을 Safari 로 열어 홈 화면에 추가한다.
+아이폰에서는 `https://fin-brief.tailbc6588.ts.net` 을 Safari 로 열어 홈 화면에 추가한다.
 
 ## 호스트 쪽 구성 (가원 관리)
 
@@ -193,8 +184,7 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
 |---|---|
 | 컨테이너 | LXD `fin-brief` 하나, Ubuntu 24.04, CPU 2 / RAM 2GiB / 디스크 20GiB, CPU 가중치 10·I/O 가중치 10 |
 | 컨테이너 망 | `10.200.0.0/24`. 집 LAN·호스트·tailnet 차단, 인터넷만 허용 |
-| 공개 주소 (목표) | 친구 tailnet 의 Tailscale Funnel (`fin-brief` 안). 호스트 포트·가원 tailnet 을 쓰지 않는다 |
-| 공개 주소 (임시) | `morning-brief.tail7c7524.ts.net` — 가원 관리 `fin-edge`(10.200.0.30) + 호스트 proxy `127.0.0.1:8100` |
+| 공개 주소 | `https://fin-brief.tailbc6588.ts.net` — `fin-brief` 안 Tailscale Funnel(영웅 서버 전용 tailnet). 호스트 포트 없음 |
 
 ### 컨테이너 만들기 (호스트, sudo)
 
@@ -229,57 +219,34 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
      -c limits.processes=4096 -c boot.autostart=true -c security.idmap.isolated=true -d root,size=20GiB \
      -c limits.disk.priority=0 -c raw.lxc="lxc.cgroup2.cpu.weight = 10"   # 바쁠 때 가원 쪽이 먼저
    lxc config device override fin-brief eth0 ipv4.address=10.200.0.10
-   lxc config device add fin-brief web proxy listen=tcp:127.0.0.1:8100 connect=tcp:127.0.0.1:8000 bind=host  # 임시 주소용, 옮긴 뒤 삭제
    lxc config device add fin-brief tun unix-char source=/dev/net/tun path=/dev/net/tun   # 컨테이너 안 Tailscale 용
    lxc start fin-brief
    ```
 
-5. 공개 주소: 컨테이너 안에서 친구 계정으로 Tailscale 에 로그인한 뒤 `tailscale funnel --bg http://127.0.0.1:8000`
-   (아래 "공개 주소를 친구 tailnet 으로 옮기기"). 2026-11-28 까지는 호스트 Funnel `:10000`, 그 뒤 임시로 `fin-edge` 를 썼다.
+5. 공개 주소: 아래 "공개 주소 (영웅 서버 전용 tailnet)".
 6. 컨테이너 안에서 위 "처음 한 번" 1~6단계를 진행하고, 시간대는 `Asia/Seoul` 로 둔다.
 
 차단 확인(2026-10-26): 컨테이너에서 공유기·호스트 LAN IP:22·`10.200.0.1:22/8090`·tailnet 관리 패널·도커 망으로는
 연결되지 않고, OpenAI·Atlas·Yahoo·Apple 푸시는 응답한다.
 
-되돌리기: `lxc delete -f fin-edge` → `lxc delete -f fin-brief` → `lxc network unset lxdbr0 security.acls`
+되돌리기: `lxc delete -f fin-brief` → `lxc network unset lxdbr0 security.acls`
 → `lxc network acl delete fin-brief` → `sudo ufw status numbered` 로 위 규칙을 찾아 지운다.
 
-### 공개 주소 컨테이너 `fin-edge` (임시, 가원)
+### 공개 주소 (영웅 서버 전용 tailnet)
 
-> 친구 tailnet 으로 옮기기 전까지만 쓴다. 가원 tailnet 기기(`morning-brief`)라 "독립" 원칙에 맞지 않는다.
-
-브리핑을 포트폴리오·관리 패널(`gawon-dev.tail7c7524.ts.net`)과 **다른 호스트 이름**으로 내보낸다. 예전처럼 같은 이름에
-포트만 달리(`:10000`) 쓰면 브라우저 쿠키와 저장된 비밀번호 자동완성이 포트를 구분하지 않아, 가원 쪽 서비스의 쿠키·비밀번호가
-친구가 root 인 서버 화면으로 넘어갈 수 있다. `fin-edge` 는 Tailscale 만 도는 가원 관리 컨테이너이고 친구는 접근하지 않는다.
-만든 날 2026-11-28.
+브리핑은 가원 서비스(`gawon-dev.tail7c7524.ts.net`)와 **다른 tailnet·다른 호스트 이름**으로 나간다. 같은 이름에 포트만
+달리 쓰면 쿠키·저장 비밀번호가 포트를 구분하지 않아 가원 쪽 것이 영웅 서버 화면으로 넘어갈 수 있고, 가원 tailnet 에
+두면 영웅 서버가 가원 기기와 같은 망에 놓이기 때문이다.
 
 ```bash
-lxc init ubuntu:24.04 fin-edge -c limits.cpu=1 -c limits.memory=256MiB -c limits.memory.enforce=hard \
-  -c limits.processes=512 -c boot.autostart=true -c security.idmap.isolated=true -d root,size=4GiB
-lxc config device override fin-edge eth0 ipv4.address=10.200.0.30
-# 컨테이너 안 127.0.0.1:8100 → 호스트 127.0.0.1:8100 (→ fin-brief:8000)
-lxc config device add fin-edge app proxy listen=tcp:127.0.0.1:8100 connect=tcp:127.0.0.1:8100 bind=instance
-lxc start fin-edge
-lxc exec fin-edge -- bash -c 'curl -fsSL https://tailscale.com/install.sh | sh'
-# 커널 tun 장치 없이 tailscaled 안에서만 동작 (serve/funnel 은 이걸로 충분)
-lxc exec fin-edge -- sed -i 's/^FLAGS=.*/FLAGS="--tun=userspace-networking"/' /etc/default/tailscaled
-lxc exec fin-edge -- systemctl restart tailscaled
-lxc exec fin-edge -- tailscale up --hostname=morning-brief      # 나오는 링크를 가원 계정으로 승인
-lxc exec fin-edge -- tailscale funnel --bg http://127.0.0.1:8100
+# 호스트에서. 링크는 시크릿 창에서 가원 GitHub(wongakim-99)로 로그인해 승인한다 (포트폴리오 계정 gwinvade99 가 아니다)
+lxc exec fin-brief -- tailscale up --ssh --hostname=fin-brief
+lxc exec fin-brief -- tailscale funnel --bg http://127.0.0.1:8000
+# 처음 한 번 "Funnel is not enabled" 링크가 나오면 같은 계정으로 열어 Enable Funnel (HTTPS 인증서도 함께 켜진다)
 ```
 
-- Tailscale 관리 화면 → Machines → `morning-brief` → **Disable key expiry** (안 하면 180일 뒤 주소가 끊긴다).
-- 호스트 Funnel `:10000` 은 닫았다: `tailscale funnel --https=10000 off`.
-- 되돌리기: `lxc delete -f fin-edge` 후 Tailscale 관리 화면에서 `morning-brief` 기기 삭제.
-
-### 공개 주소를 친구 tailnet 으로 옮기기
-
-1. 가원(호스트): `lxc exec fin-brief -- tailscale up --ssh --hostname=fin-brief` → 나오는 링크를 친구에게만 보낸다.
-2. 친구: 본인 Tailscale 계정으로 링크를 열어 Connect. (이걸로 친구는 `ssh root@fin-brief` 로도 들어올 수 있다)
-3. 가원: `lxc exec fin-brief -- tailscale funnel --bg http://127.0.0.1:8000` → Funnel 허용 링크가 나오면 친구가 연다.
-   새 주소는 `https://fin-brief.<친구 tailnet>.ts.net`.
-4. 새 주소 확인 뒤 정리: `lxc exec fin-edge -- tailscale logout` → `lxc delete -f fin-edge` →
-   `lxc config device remove fin-brief web`(호스트 `127.0.0.1:8100` 제거) → 가원 Tailscale 관리 화면에서 `morning-brief` 삭제.
+지나온 길: 2026-11-28 호스트 Funnel `:10000` → 같은 날 가원 tailnet 의 임시 컨테이너 `fin-edge`(`morning-brief`)
+→ 2026-11-29 지금 구성. `fin-edge`·호스트 `127.0.0.1:8100` 중계는 지웠다.
 
 ### 사진 저장소 (`fin-brief` 안 Garage)
 
