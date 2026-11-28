@@ -1,7 +1,8 @@
 # 홈서버 운영
 
-친구(김영웅)가 직접 운영해 보는 서버다. 가원의 홈서버 안 **LXD 컨테이너 `fin-brief`** 하나에 앱 전체(앞단 Caddy·API·워커·
-뉴스 사진 저장소)가 들어 있고, 친구는 이 컨테이너 안에서 root 다. 호스트·컨테이너 생성은 가원이 관리한다.
+가원의 홈서버에서 친구(김영웅)의 아침 경제 브리핑을 돌리는 방법이다. 홈서버 안 **LXD 컨테이너 `fin-brief`** 하나에 앱 전체(앞단 Caddy·API·워커·
+뉴스 사진 저장소)가 들어 있다. 영웅은 개발 입문자라 서버(호스트·컨테이너·Tailscale·env 값·배포·로그)는 가원이 맡고,
+영웅은 Claude Code 로 코드를 바꿔 PR 을 올린다.
 **가원의 작업물(Docker 의 포트폴리오·관리 패널)에 영향을 주지 않는 것이 원칙**이다 → 아래 "가원 작업물과의 경계".
 
 | 컨테이너 안에서 도는 것 | 하는 일 |
@@ -10,10 +11,10 @@
 | `morning-brief-api` (systemd) | FastAPI. `127.0.0.1:8000` 에서 `/api/*` (Caddy 없이 띄울 때를 위해 화면 서빙도 남겨 둠) |
 | `morning-brief-worker` (systemd) | `BRIEF_CRON`(기본 평일 07:30) 브리핑 · `REMIND_CRON`(기본 매일 08:00) 내일 일정 알림 · `WATCH_CRON`(기본 07~23시 매시 5분) 긴급 이슈 감시. 모두 KST |
 | `garage` (systemd) | 뉴스 대표 사진 저장소(S3 호환). 컨테이너 안 `127.0.0.1:3900` 에만 열림 |
-| GitHub Actions 러너 (`github-runner` 사용자, 라벨 `fin-brief`) | `main` 에 머지되면 `deploy.sh` 실행 |
+| GitHub Actions 러너 (`github-runner` 사용자, 라벨 `fin-brief`) | `main` 에 머지되면 `deploy.sh` 실행. **아직 등록 전**이라 그동안은 가원이 수동 배포 (아래 "평소 운영") |
 
 ```
-아이폰 ──HTTPS──> https://fin-brief.tailbc6588.ts.net   (fin-brief 안 Tailscale Funnel, 영웅 서버 전용 tailnet)
+아이폰 ──HTTPS──> https://fin-brief.tailbc6588.ts.net   (fin-brief 안 Tailscale Funnel, 브리핑 전용 tailnet)
                    └─> Caddy 127.0.0.1:8080 ─┬─ 화면(apps/web/dist) 직접
                                              └─ /api/* ─> FastAPI 127.0.0.1:8000
 
@@ -33,7 +34,7 @@ fin-brief ──인터넷만──> MongoDB Atlas(친구 계정) · OpenAI · �
 | 메모리 | `limits.memory=2GiB` hard. 넘치면 컨테이너 안에서만 프로세스가 죽는다 |
 | 디스크 용량 | LXD 저장소가 30GiB 고정 파일(`/var/snap/lxd/common/lxd/disks/default.img`)이라 다 차도 호스트 디스크는 그대로 |
 | 비용 | `OPENAI_API_KEY` 는 가원 키를 쓴다. 가원이 선의로 부담하기로 했다 (크레딧 충분). 월 한도는 가원 OpenAI 프로젝트에서 |
-| 주소·tailnet | 영웅 서버 전용 tailnet `tailbc6588`(가원 GitHub 계정 `wongakim-99` 로 관리). 가원 포트폴리오 tailnet(`tail7c7524`)·호스트 포트를 쓰지 않는다 |
+| 주소·tailnet | 브리핑 전용 tailnet `tailbc6588`(가원 GitHub 계정 `wongakim-99` 로 관리). 가원 포트폴리오 tailnet(`tail7c7524`)·호스트 포트를 쓰지 않는다 |
 
 확인(2026-11-29): 컨테이너에서 가원 포트폴리오 MongoDB(27017)·MinIO(9000)·관리 패널(4000)·Postgres(5432),
 호스트 SSH(브리지·LAN), 공유기, gawon-dev(tailnet) 로의 연결이 모두 막힌다.
@@ -49,7 +50,7 @@ cat /sys/fs/cgroup/lxc.payload.fin-brief/cpu.weight   # 10
 영웅은 인프라를 몰라도 된다. Tailscale 을 포함한 서버 일은 가원이 한다.
 
 - 가원(Mac): `ssh homeserver lxc exec fin-brief -- bash` 로 들어간다 (root).
-- 컨테이너는 **영웅 서버 전용 tailnet `tailbc6588`** 에 있다. 가원 포트폴리오 tailnet(`tail7c7524`, gwinvade99)과
+- 컨테이너는 **브리핑 전용 tailnet `tailbc6588`** 에 있다. 가원 포트폴리오 tailnet(`tail7c7524`, gwinvade99)과
   다른 계정(가원 GitHub `wongakim-99`)으로 만들어서 서로 보이지 않는다. 관리 화면: 그 GitHub 계정으로
   https://login.tailscale.com/admin/machines . `--ssh` 로 켜 두었으므로 그 tailnet 에 기기를 추가하면 `ssh root@fin-brief` 도 된다.
 - 해야 할 것: 관리 화면 → `fin-brief` → **Disable key expiry** (안 하면 180일 뒤 공개 주소가 끊긴다).
@@ -166,7 +167,10 @@ GitHub 레포 → **Settings → Actions → General → Fork pull request workf
 ## 평소 운영
 
 ```bash
-# 배포: PR 이 main 에 머지되면 GitHub Actions "배포" 워크플로가 자동으로 한다.
+# 배포: PR 이 main 에 머지되면 GitHub Actions "배포" 워크플로가 자동으로 한다 (러너 등록 뒤).
+#       러너 등록 전에는 머지 뒤 가원 Mac 에서 아래처럼 배포하고, Actions 에 queued 로 남은 배포 실행은 취소한다.
+#       레포의 deploy.sh 를 흘려 넣으므로 deploy.sh 를 바꾼 PR 도 새 버전으로 돈다.
+#   ssh homeserver 'lxc exec fin-brief -- bash -s' < infra/home-server/deploy.sh
 #       다시 배포하려면 Actions → 배포 → Run workflow, 또는 컨테이너 안에서:
 bash /opt/morning-brief/infra/home-server/deploy.sh
 
@@ -203,7 +207,7 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
 |---|---|
 | 컨테이너 | LXD `fin-brief` 하나, Ubuntu 24.04, CPU 2 / RAM 2GiB / 디스크 20GiB, CPU 가중치 10·I/O 가중치 10 |
 | 컨테이너 망 | `10.200.0.0/24`. 집 LAN·호스트·tailnet 차단, 인터넷만 허용 |
-| 공개 주소 | `https://fin-brief.tailbc6588.ts.net` — `fin-brief` 안 Tailscale Funnel(영웅 서버 전용 tailnet). 호스트 포트 없음 |
+| 공개 주소 | `https://fin-brief.tailbc6588.ts.net` — `fin-brief` 안 Tailscale Funnel(브리핑 전용 tailnet). 호스트 포트 없음 |
 
 ### 컨테이너 만들기 (호스트, sudo)
 
@@ -242,7 +246,7 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
    lxc start fin-brief
    ```
 
-5. 공개 주소: 아래 "공개 주소 (영웅 서버 전용 tailnet)".
+5. 공개 주소: 아래 "공개 주소 (브리핑 전용 tailnet)".
 6. 컨테이너 안에서 위 "처음 한 번" 1~6단계를 진행하고, 시간대는 `Asia/Seoul` 로 둔다.
 
 차단 확인(2026-10-26): 컨테이너에서 공유기·호스트 LAN IP:22·`10.200.0.1:22/8090`·tailnet 관리 패널·도커 망으로는
@@ -251,11 +255,11 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
 되돌리기: `lxc delete -f fin-brief` → `lxc network unset lxdbr0 security.acls`
 → `lxc network acl delete fin-brief` → `sudo ufw status numbered` 로 위 규칙을 찾아 지운다.
 
-### 공개 주소 (영웅 서버 전용 tailnet)
+### 공개 주소 (브리핑 전용 tailnet)
 
 브리핑은 가원 서비스(`gawon-dev.tail7c7524.ts.net`)와 **다른 tailnet·다른 호스트 이름**으로 나간다. 같은 이름에 포트만
-달리 쓰면 쿠키·저장 비밀번호가 포트를 구분하지 않아 가원 쪽 것이 영웅 서버 화면으로 넘어갈 수 있고, 가원 tailnet 에
-두면 영웅 서버가 가원 기기와 같은 망에 놓이기 때문이다.
+달리 쓰면 쿠키·저장 비밀번호가 포트를 구분하지 않아 가원 쪽 것이 브리핑 화면으로 넘어갈 수 있고, 가원 tailnet 에
+두면 브리핑 컨테이너가 가원 기기와 같은 망에 놓이기 때문이다.
 
 ```bash
 # 호스트에서. 링크는 시크릿 창에서 가원 GitHub(wongakim-99)로 로그인해 승인한다 (포트폴리오 계정 gwinvade99 가 아니다)

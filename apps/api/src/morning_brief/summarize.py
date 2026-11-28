@@ -82,6 +82,7 @@ class BriefingDraft(BaseModel):
 
 
 def build_user_message(date_label: str, quotes: list[Quote], articles: list[Article]) -> str:
+    """GPT 에게 줄 입력: 시세 줄과 번호 붙인 뉴스 목록. 링크는 넘기지 않고 번호만 고르게 한다."""
     quote_lines = "\n".join(f"- [{q.group}] {q.line()}" for q in quotes) or "- (시세 수집 실패)"
     news_lines = (
         "\n".join(f"{i}. ({a.source}) {a.title} | {a.summary}" for i, a in enumerate(articles, start=1))
@@ -125,6 +126,7 @@ def write_briefing(
     quotes: list[Quote],
     articles: list[Article],
 ) -> dict:
+    """GPT 로 브리핑을 쓰고 고른 기사 번호에 실제 링크를 붙인다. 응답을 해석 못 하면 RuntimeError."""
     options = {"reasoning": {"effort": reasoning_effort}} if reasoning_effort else {}
     response = client.responses.parse(
         model=model,

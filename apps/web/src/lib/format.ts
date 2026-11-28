@@ -1,3 +1,4 @@
+// 숫자·날짜를 화면 글자로 바꾸는 함수 모음. 등락 방향(up·down·flat)은 색 클래스 이름으로도 쓴다.
 import type { Quote } from "./api";
 
 /** 한국 증시 관례대로 상승은 빨강(up), 하락은 파랑(down). */
@@ -7,6 +8,7 @@ export function direction(change: number): "up" | "down" | "flat" {
   return "flat";
 }
 
+/** 천 단위 쉼표 + 지표별 소수 자릿수 고정 → "1,385.50" */
 export function formatNumber(value: number, digits: number): string {
   return value.toLocaleString("ko-KR", {
     minimumFractionDigits: digits,

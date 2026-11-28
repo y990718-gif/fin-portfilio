@@ -1,3 +1,5 @@
+"""API 시험: 브리핑·시세 조회, 알림 등록·해제·시험 발송, 웹 화면 서빙, 히트맵·일정·긴급 이슈."""
+
 from __future__ import annotations
 
 from dataclasses import replace

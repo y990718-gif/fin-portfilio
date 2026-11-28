@@ -1,9 +1,12 @@
+// AI 브리핑 한 장: AI 가 썼다는 안내 → 오늘 시세 → 한눈에 → 분야별 한 줄 → 뉴스, 넓은 화면은 오른쪽 공부 카드 단.
+// GPT 요약이 없는 날(fallback)은 헤드라인만 보여 준다. 숫자·링크는 수집값 그대로다.
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import type { Briefing, BriefingContent, Quote } from "../lib/api";
 import { direction, editionDate, formatNumber, formatPct, publishedTime } from "../lib/format";
 import { Icon, type IconName } from "./Icon";
+import { QuoteTabs } from "./QuoteBoard";
 import { Rich } from "./Rich";
 
 /** 섹션 머리: 초록 아이콘 + 제목 */
@@ -303,6 +306,17 @@ export function BriefingView({
           </span>
         </p>
       </header>
+      {/* 오늘 브리핑에만: AI 글을 읽기 전에 수집한 시세를 묶음별로 훑는다. 지난 브리핑은 아래 '이날의 시세'에 있다 */}
+      {linked && briefing.quotes.length > 0 && (
+        <section className="today-board" aria-labelledby="today-board-title">
+          <h2 className="kicker" id="today-board-title">
+            <Icon name="quotes" />
+            오늘 시세
+            <span className="kicker-note">수집한 값 · 누르면 시장 탭 그래프</span>
+          </h2>
+          <QuoteTabs quotes={briefing.quotes} />
+        </section>
+      )}
       {content ? (
         <FullBriefing briefing={briefing} content={content} linked={linked} />
       ) : (

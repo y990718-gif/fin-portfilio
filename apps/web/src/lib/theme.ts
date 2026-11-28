@@ -29,6 +29,7 @@ function paintBar(theme: Theme) {
   });
 }
 
+/** 테마를 바꾸고 저장한다. system 이면 data-theme 을 지워 기기 설정을 따른다 */
 export function setTheme(theme: Theme) {
   current = theme;
   const root = document.documentElement;
@@ -44,6 +45,7 @@ export function setTheme(theme: Theme) {
   listeners.forEach((listener) => listener());
 }
 
+/** 지금 테마. setTheme 으로 바뀌면 이 값을 쓰는 화면이 모두 다시 그려진다 */
 export function useTheme(): Theme {
   return useSyncExternalStore(
     (listener) => {

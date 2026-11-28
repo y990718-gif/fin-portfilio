@@ -12,6 +12,7 @@ function isFigure(text: string): boolean {
   return /[.,]/.test(text) || UNIT.test(text);
 }
 
+/** GPT 문장 한 줄을 수치는 굵게, 앞의 "전망:"은 꼬리표로 바꿔 그린다 */
 export function Rich({ text }: { text: string }) {
   const outlook = OUTLOOK.exec(text);
   const body = outlook ? text.slice(outlook[0].length) : text;

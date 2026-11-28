@@ -12,6 +12,7 @@ from .web import mount_web
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
+    """API 앱을 만든다. 빌드된 화면(WEB_DIST)이 있으면 함께 서빙한다. 시험은 settings 를 넘겨 쓴다."""
     settings = settings or get_settings()
     app = FastAPI(
         title="아침 경제 브리핑 API",

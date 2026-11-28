@@ -14,6 +14,7 @@ from .config import KST
 
 
 def parse_cron(expr: str) -> CronTrigger:
+    """crontab 다섯 칸을 한국 시간 CronTrigger 로 바꾼다. 칸 수가 틀리거나 요일이 숫자면 ValueError."""
     fields = expr.split()
     if len(fields) != 5:
         raise ValueError(f"예약(cron)은 '분 시 일 월 요일' 다섯 칸이어야 합니다: {expr!r}")

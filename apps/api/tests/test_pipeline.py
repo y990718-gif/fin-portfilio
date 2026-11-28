@@ -1,3 +1,5 @@
+"""브리핑 한 번 만들기(pipeline.run_once) 시험."""
+
 from __future__ import annotations
 
 from dataclasses import replace

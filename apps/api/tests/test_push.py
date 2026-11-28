@@ -1,3 +1,5 @@
+"""웹 푸시 허용 주소·VAPID 키·발송 시험."""
+
 from __future__ import annotations
 
 from datetime import datetime

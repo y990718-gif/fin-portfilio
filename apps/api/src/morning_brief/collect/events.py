@@ -55,6 +55,7 @@ def _time_label(at: datetime) -> str:
 
 
 def central_bank_events() -> list[dict]:
+    """공식 일정표의 FOMC·금통위 결정일. FOMC 는 현지 오후 2시를 한국 시간으로 바꿔 날짜가 하루 밀린다."""
     events = []
     for day in FOMC_DECISION_DAYS:
         at = datetime.combine(date.fromisoformat(day), time(14, 0), NEW_YORK).astimezone(KST)

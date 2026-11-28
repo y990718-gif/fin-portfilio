@@ -1,6 +1,8 @@
 /* 은행 창구 단말 + 통장 콘셉트.
    차가운 회색 바탕에 줄글은 바로 얹고, 그래프·표는 흰 패널에 올려 먼저 눈에 띄게 한다. 힘은 제호 한 곳에만 준다.
-   색·글꼴·간격은 여기 변수만 바꾸면 화면 전체에 반영된다. 다크 모드 값은 아래 두 블록에 똑같이 적는다. */
+   색·글꼴·간격은 여기 변수만 바꾸면 화면 전체에 반영된다. 다크 모드 값은 아래 두 블록에 똑같이 적는다.
+   화면 폭 구간 (맨 아래 @media): 모바일 ~599(기본 값) · 태블릿 600–1023 · PC 1024–1439 · 넓은 PC 1440~.
+   359 이하는 막대 칸을 빼고, 768 부터 아래 탭이 가로형, 1024 부터 위 메뉴와 오른쪽 단을 쓴다. */
 :root {
   --bg: #edf0ee; /* 바탕: 초록 기운이 도는 회색 */
   --surface: #ffffff; /* 그래프·표 패널 */
@@ -18,16 +20,22 @@
   --index-blue: rgb(60 100 190 / 0.18); /* 인덱스카드 줄 */
   --up: #c4161c; /* 상승: 빨강 (한국 증시 관례) */
   --down: #1546b8; /* 하락: 파랑 */
-  /* 히트맵 등락 7단계 (하락 파랑 ← 회색 → 상승 빨강). on-light 는 옅은 칸, on-strong 은 진한 칸 위 글자 */
-  --hm-d3: #1546b8;
-  --hm-d2: #4d76cf;
-  --hm-d1: #a9bfea;
+  /* 히트맵 등락 7단계. 히트맵만 미국식: 하락 빨강 ← 회색 → 상승 초록 (사용자 요청).
+     초록은 청록 쪽, 빨강은 주황 쪽으로 기울여 적록색약에서도 회색 대 황토로 갈린다.
+     on-light·on-mid·on-strong 은 옅은·중간·진한 칸 위 글자, hm-up·hm-down 은 히트맵 옆 글자색 */
+  --hm-d3: #c8381a;
+  --hm-d2: #e76f4c;
+  --hm-d1: #f8c6b2;
   --hm-0: #d6dadf;
-  --hm-u1: #f2b3b0;
-  --hm-u2: #dc5651;
-  --hm-u3: #c4161c;
+  --hm-u1: #a6dccf;
+  --hm-u2: #1f9c86;
+  --hm-u3: #06705f;
   --hm-on-light: #121820;
+  --hm-on-mid: #121820;
   --hm-on-strong: #ffffff;
+  --hm-up: #06705f;
+  --hm-down: #c8381a;
+  --track: rgb(18 24 32 / 0.07); /* 바탕에 바로 놓는 탭 묶음의 홈 */
 
   --display: "Black Han Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --sans:
@@ -63,15 +71,19 @@
     --index-blue: rgb(130 165 240 / 0.14);
     --up: #ec4f4f;
     --down: #6590ee;
-    --hm-d3: #3f72e6;
-    --hm-d2: #2b4e9c;
-    --hm-d1: #22365e;
+    --hm-d3: #cc4424;
+    --hm-d2: #8f3720;
+    --hm-d1: #5c3124;
     --hm-0: #2a3038;
-    --hm-u1: #5e2629;
-    --hm-u2: #a52f33;
-    --hm-u3: #e04448;
+    --hm-u1: #184a41;
+    --hm-u2: #14604f;
+    --hm-u3: #118670;
     --hm-on-light: #e6eaef;
+    --hm-on-mid: #ffffff;
     --hm-on-strong: #ffffff;
+    --hm-up: #3cc2a6;
+    --hm-down: #f2714f;
+    --track: rgb(230 234 239 / 0.08);
     color-scheme: dark;
   }
 }
@@ -93,15 +105,19 @@
   --index-blue: rgb(130 165 240 / 0.14);
   --up: #ec4f4f;
   --down: #6590ee;
-  --hm-d3: #3f72e6;
-  --hm-d2: #2b4e9c;
-  --hm-d1: #22365e;
+  --hm-d3: #cc4424;
+  --hm-d2: #8f3720;
+  --hm-d1: #5c3124;
   --hm-0: #2a3038;
-  --hm-u1: #5e2629;
-  --hm-u2: #a52f33;
-  --hm-u3: #e04448;
+  --hm-u1: #184a41;
+  --hm-u2: #14604f;
+  --hm-u3: #118670;
   --hm-on-light: #e6eaef;
+  --hm-on-mid: #ffffff;
   --hm-on-strong: #ffffff;
+  --hm-up: #3cc2a6;
+  --hm-down: #f2714f;
+  --track: rgb(230 234 239 / 0.08);
   color-scheme: dark;
 }
 
@@ -167,7 +183,6 @@ a {
 }
 
 /* 패널: 그래프·표처럼 따로 떨어진 물건에만 쓴다 */
-.strip,
 .panel,
 .calendar,
 .setting {
@@ -210,8 +225,8 @@ a {
 .theme-button {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 1px solid var(--hair);
   border-radius: 8px;
@@ -294,39 +309,88 @@ a {
   padding: 0 0.6em;
 }
 
-/* ── 주요 지표 띠 ──────────────────────── */
-.strip {
+/* ── 오늘 시세: 묶음 탭 + 지표 카드 ──────────
+   카드 줄 높이는 묶음·지표를 바꿔도 같다. 좁은 화면은 옆으로 밀고, 768px 부터 다섯 칸에 다 들어간다.
+   고른 탭·카드는 바탕·그림자·아래 막대로만 표시한다 (굵기가 바뀌면 옆 칸이 들썩인다) */
+.today-board {
+  margin-top: 24px;
+}
+
+.board-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--track);
+}
+
+.board-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.board-tabs button[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  color: var(--ink);
+}
+
+/* 모바일은 네 칸에 글자만, 600px 부터 아이콘을 붙인다 */
+.board-tabs .icon {
+  display: none;
+  width: 16px;
+  height: 16px;
+}
+
+.board-tabs button[aria-pressed="true"] .icon {
+  color: var(--accent);
+}
+
+.board-cards {
+  position: relative;
   display: flex;
   list-style: none;
-  margin: 0;
+  margin: 10px 0 0;
   padding: 0;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  background: var(--surface-2);
 }
 
-.strip {
-  margin-top: 16px;
-}
-
-.strip::-webkit-scrollbar {
+.board-cards::-webkit-scrollbar {
   display: none;
 }
 
-.strip > li {
+/* 한 화면에 두 칸 반이 보여 옆에 더 있다는 걸 알 수 있다 */
+.board-cards > li {
   flex: 0 0 42%;
+  min-width: 140px;
   display: flex;
   scroll-snap-align: start;
+  background: var(--surface);
+  box-shadow: 1px 0 0 var(--hair);
 }
 
-.strip > li + li {
-  border-left: 1px solid var(--hair);
-}
-
-.strip-item {
+.board-card {
   display: flex;
   flex-direction: column;
   width: 100%;
+  min-width: 0;
   padding: 12px 14px 8px;
   border: 0;
   border-radius: 0;
@@ -334,33 +398,42 @@ a {
   color: inherit;
   font: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 
-/* 지금 그래프로 보고 있는 지표 */
-.strip-item[aria-pressed="true"] {
+.board-card[aria-pressed="true"] {
   box-shadow: inset 0 -3px 0 var(--accent);
 }
 
-.strip-name {
+.board-name {
+  overflow: hidden;
   color: var(--ink-soft);
   font-size: 0.74rem;
   font-weight: 600;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.strip-price {
+.board-price {
   font-family: var(--mono);
-  font-size: 1.3rem;
+  font-size: 1.25rem;
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.35;
+  white-space: nowrap;
 }
 
-.strip-change {
+.board-change {
   font-family: var(--mono);
   font-size: 0.72rem;
   white-space: nowrap;
+}
+
+/* 시장 탭: 제목·이슈 띠 바로 아래 */
+.page-title + .board,
+.issue-banner + .board {
+  margin-top: 16px;
 }
 
 .spark {
@@ -594,7 +667,7 @@ a {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  padding: 3px 8px;
+  padding: 6px 9px;
   border: 1px solid var(--hair);
   border-radius: 6px;
   background: var(--surface-2);
@@ -622,6 +695,8 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-height: 44px;
+  margin: -12px 0;
   color: var(--ink-soft);
   font-size: 0.78rem;
   font-weight: 700;
@@ -1484,8 +1559,12 @@ mark {
     color: var(--accent);
   }
 
-  .strip-item:hover {
+  .board-card:hover {
     background: var(--surface-2);
+  }
+
+  .board-tabs button:hover {
+    color: var(--ink);
   }
 
   .theme-button:hover {
@@ -1596,166 +1675,6 @@ button:disabled {
   font-size: 0.74rem;
 }
 
-/* ── 태블릿 이상: 넓은 여백, 지표 띠·카드 여러 단 ──────────────── */
-@media (min-width: 768px) {
-  :root {
-    --gutter: 32px;
-  }
-
-  .strip {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    overflow: visible;
-  }
-
-  .strip-item {
-    padding: 14px 18px 10px;
-  }
-
-  .strip-price {
-    font-size: 1.55rem;
-  }
-
-  .archive {
-    columns: 2;
-    column-gap: 48px;
-    column-rule: 1px solid var(--hair);
-  }
-
-  .page-title {
-    padding-top: 32px;
-  }
-
-  .page-title h1 {
-    font-size: 2.3rem;
-  }
-
-  .ai-head h1 {
-    font-size: 2.3rem;
-  }
-
-  .desk-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .article-thumb {
-    width: 150px;
-    height: 94px;
-  }
-}
-
-/* ── 메뉴 5개가 한 줄에 들어가는 폭부터 위쪽 메뉴 ──────────────── */
-@media (min-width: 960px) {
-  .tab-bar {
-    display: none;
-  }
-
-  .page {
-    padding-bottom: 72px;
-  }
-
-  .masthead {
-    gap: 20px;
-    padding-top: 16px;
-    padding-bottom: 0;
-  }
-
-  .brand {
-    padding-bottom: 14px;
-    font-size: 1.6rem;
-  }
-
-  .brand img {
-    width: 36px;
-    height: 36px;
-  }
-
-  .theme-button {
-    margin-bottom: 14px;
-  }
-
-  .top-nav {
-    display: flex;
-    align-self: stretch;
-  }
-
-  .top-nav .tab {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 12px 14px;
-    color: var(--ink-soft);
-    font-size: 0.9rem;
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .top-nav .icon {
-    width: 17px;
-    height: 17px;
-  }
-
-  .top-nav .tab:hover,
-  .top-nav .tab.active {
-    color: var(--ink);
-  }
-
-  .top-nav .tab.active .icon {
-    color: var(--accent);
-  }
-
-  .top-nav .tab.active::after {
-    content: "";
-    position: absolute;
-    right: 12px;
-    bottom: -1px;
-    left: 12px;
-    height: 3px;
-    border-radius: 3px 3px 0 0;
-    background: var(--accent);
-  }
-}
-
-/* ── 넓은 화면: AI 브리핑 본문 + 오른쪽 공부 카드 단, 시장은 그래프 + 표 ─────── */
-@media (min-width: 1080px) {
-  :root {
-    --gutter: 40px;
-  }
-
-  .ai-body {
-    grid-template-columns: minmax(0, 1fr) var(--rail);
-  }
-
-  .notice:first-child {
-    margin-top: 32px;
-  }
-
-  .lead-list li {
-    grid-template-columns: 46px 1fr;
-    padding: 16px 0;
-  }
-
-  .lead-no {
-    font-size: 1.9rem;
-  }
-
-  .lead-list p {
-    font-size: 1.4rem;
-    line-height: 1.55;
-  }
-
-  .market-grid {
-    grid-template-columns: minmax(0, 1fr) 420px;
-    align-items: start;
-  }
-
-  .issues-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
-}
-
 /* ── 이슈 알림 띠 (AI 브리핑·시장 위) ─────────── */
 .issue-banner {
   display: flex;
@@ -1846,7 +1765,7 @@ button:disabled {
 }
 .hm-d2 {
   --hm: var(--hm-d2);
-  --hm-text: var(--hm-on-strong);
+  --hm-text: var(--hm-on-mid);
 }
 .hm-d1 {
   --hm: var(--hm-d1);
@@ -1862,15 +1781,22 @@ button:disabled {
 }
 .hm-u2 {
   --hm: var(--hm-u2);
-  --hm-text: var(--hm-on-strong);
+  --hm-text: var(--hm-on-mid);
 }
 .hm-u3 {
   --hm: var(--hm-u3);
   --hm-text: var(--hm-on-strong);
 }
 
+/* 히트맵 안의 등락 글자(고른 종목·오른/내린 종목·숫자표)도 칸과 같은 미국식 색 */
+.heatmap {
+  --up: var(--hm-up);
+  --down: var(--hm-down);
+}
+
 .hm-plot {
   position: relative;
+  min-width: 0;
   touch-action: pan-y;
 }
 
@@ -2207,4 +2133,285 @@ button:disabled {
 
 .install-guide .steps {
   margin-left: 32px;
+}
+
+/* ── 화면 폭 구간 ─────────────────────────────
+   기본 값이 모바일(~599)이다. 태블릿 600–1023 · PC 1024–1439 · 넓은 PC 1440~ */
+
+/* 큰 폰 가로·작은 태블릿: 여백을 넓히고 시세 탭에 아이콘을 붙인다 */
+@media (min-width: 600px) {
+  :root {
+    --gutter: 24px;
+  }
+
+  .board-tabs {
+    display: inline-flex;
+  }
+
+  .board-tabs button {
+    padding: 0 14px;
+  }
+
+  .board-tabs .icon {
+    display: inline-block;
+  }
+
+  .board-cards > li {
+    flex-basis: 31%;
+  }
+
+  .article-thumb {
+    width: 120px;
+    height: 80px;
+  }
+}
+
+/* 태블릿: 시세 카드 다섯 칸, 분야 카드 세 단, 공부 카드 두 단, 아래 탭은 아이콘 옆 글자 */
+@media (min-width: 768px) {
+  :root {
+    --gutter: 32px;
+  }
+
+  .board-cards {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    overflow: hidden;
+  }
+
+  .board-cards > li {
+    min-width: 0;
+  }
+
+  .archive {
+    columns: 2;
+    column-gap: 48px;
+    column-rule: 1px solid var(--hair);
+  }
+
+  .page-title {
+    padding-top: 32px;
+  }
+
+  .page-title h1,
+  .ai-head h1 {
+    font-size: 2.3rem;
+  }
+
+  .desk-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .article-thumb {
+    width: 150px;
+    height: 94px;
+  }
+
+  .ai-rail {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 32px;
+  }
+
+  .ai-rail .interview {
+    grid-column: 1 / -1;
+  }
+
+  .issues-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .tab-bar {
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .tab-bar .tab {
+    flex: 0 1 148px;
+    flex-direction: row;
+    gap: 7px;
+    font-size: 0.84rem;
+  }
+
+  .tab-bar .icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* PC: 위 메뉴, AI 브리핑 본문 + 오른쪽 공부 단, 시장은 그래프 + 표 */
+@media (min-width: 1024px) {
+  :root {
+    --gutter: 40px;
+    --rail: 300px;
+  }
+
+  .tab-bar {
+    display: none;
+  }
+
+  .page {
+    padding-bottom: 72px;
+  }
+
+  .masthead {
+    gap: 20px;
+    padding-top: 16px;
+    padding-bottom: 0;
+  }
+
+  .brand {
+    padding-bottom: 14px;
+    font-size: 1.6rem;
+  }
+
+  .brand img {
+    width: 36px;
+    height: 36px;
+  }
+
+  .theme-button {
+    width: 40px;
+    height: 40px;
+    margin-bottom: 14px;
+  }
+
+  .top-nav {
+    display: flex;
+    align-self: stretch;
+  }
+
+  .top-nav .tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px 14px;
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .top-nav .icon {
+    width: 17px;
+    height: 17px;
+  }
+
+  .top-nav .tab:hover,
+  .top-nav .tab.active {
+    color: var(--ink);
+  }
+
+  .top-nav .tab.active .icon {
+    color: var(--accent);
+  }
+
+  .top-nav .tab.active::after {
+    content: "";
+    position: absolute;
+    right: 12px;
+    bottom: -1px;
+    left: 12px;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--accent);
+  }
+
+  .ai-body {
+    grid-template-columns: minmax(0, 1fr) var(--rail);
+  }
+
+  .ai-rail {
+    display: block;
+  }
+
+  /* 1024–1279 는 본문 단이 좁아 분야 카드를 한 단으로 둔다 */
+  .desk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .notice:first-child {
+    margin-top: 32px;
+  }
+
+  .lead-list li {
+    grid-template-columns: 46px 1fr;
+    padding: 16px 0;
+  }
+
+  .lead-no {
+    font-size: 1.9rem;
+  }
+
+  .lead-list p {
+    font-size: 1.4rem;
+    line-height: 1.55;
+  }
+
+  .board-price {
+    font-size: 1.45rem;
+  }
+
+  .market-grid {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    align-items: start;
+  }
+
+  /* 표를 내려도 그래프가 화면에 남아, 줄을 누르면 바뀌는 걸 바로 본다 */
+  .chart-panel {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --rail: 340px;
+  }
+
+  .desk-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* 넓은 PC: 본문 폭을 넓히고 뉴스 두 단, 히트맵 옆에 종목 단 */
+@media (min-width: 1440px) {
+  :root {
+    --wide: 1400px;
+    --rail: 380px;
+  }
+
+  .articles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+
+  .article:nth-child(2) {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .market-grid {
+    grid-template-columns: minmax(0, 1fr) 440px;
+  }
+
+  .hm-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .hm-side .hm-readout {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .hm-side .movers-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
 }

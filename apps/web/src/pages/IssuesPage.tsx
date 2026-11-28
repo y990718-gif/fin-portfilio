@@ -1,3 +1,5 @@
+// 이슈·일정 탭: 워커가 1시간마다 고른 긴급 이슈(alerts)와 앞으로 120일 안의 일정(events).
+// 일정 날짜는 공식 일정표·Yahoo Finance 예정일 그대로 보여 준다. AI 는 날짜를 만들지 않는다.
 import { Kicker } from "../components/BriefingView";
 import { Icon } from "../components/Icon";
 import { ErrorMessage, Loading } from "../components/Status";

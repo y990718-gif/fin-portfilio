@@ -12,6 +12,7 @@ import chevron from "../assets/icons/chevron.svg";
 import external from "../assets/icons/external.svg";
 import flash from "../assets/icons/flash.svg";
 import fx from "../assets/icons/fx.svg";
+import globe from "../assets/icons/globe.svg";
 import heatmap from "../assets/icons/heatmap.svg";
 import info from "../assets/icons/info.svg";
 import install from "../assets/icons/install.svg";
@@ -27,6 +28,7 @@ import sun from "../assets/icons/sun.svg";
 import system from "../assets/icons/system.svg";
 import term from "../assets/icons/term.svg";
 import today from "../assets/icons/today.svg";
+import won from "../assets/icons/won.svg";
 
 const ICONS = {
   ai,
@@ -40,6 +42,7 @@ const ICONS = {
   external,
   flash,
   fx,
+  globe,
   heatmap,
   info,
   install,
@@ -55,10 +58,12 @@ const ICONS = {
   system,
   term,
   today,
+  won,
 };
 
 export type IconName = keyof typeof ICONS;
 
+/** 아이콘 하나. 장식용이라 화면 읽기 프로그램에서는 숨긴다(aria-hidden) */
 export function Icon({ name, className }: { name: IconName; className?: string }) {
   const mask = `url("${ICONS[name]}")`;
   return (

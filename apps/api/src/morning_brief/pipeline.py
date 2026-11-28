@@ -44,6 +44,7 @@ def run_once(
     publish_notion: bool = True,
     now: datetime | None = None,
 ) -> dict:
+    """브리핑 한 번 만들기. GPT 요약이 실패하거나 키가 없으면 status "fallback" 으로 시세·헤드라인만 저장한다."""
     now = now or datetime.now(KST)
     date_iso = now.strftime("%Y-%m-%d")
     date_label = f"{now:%Y년 %m월 %d일} ({WEEKDAYS[now.weekday()]})"

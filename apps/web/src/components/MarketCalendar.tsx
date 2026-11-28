@@ -1,3 +1,4 @@
+// 지난 브리핑 탭의 코스피 등락 막대. 막대를 누르거나 화살표로 옮겨 그날 브리핑으로 간다.
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Link, useNavigate } from "react-router";
 

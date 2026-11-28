@@ -1,9 +1,10 @@
+// 지난 브리핑 한 장(/briefings/:date): AI 브리핑과 그날 쓴 시세(묶음 탭·그래프·표).
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { BriefingView, Kicker } from "../components/BriefingView";
 import { Icon } from "../components/Icon";
-import { MarketBoard, MarketStrip } from "../components/QuoteBoard";
+import { MarketBoard, QuoteTabs } from "../components/QuoteBoard";
 import { ErrorMessage, Loading } from "../components/Status";
 import { api, useApi, type Briefing } from "../lib/api";
 import { defaultTicker } from "../lib/market";
@@ -18,7 +19,7 @@ function DayMarket({ briefing }: { briefing: Briefing }) {
       <Kicker icon="quotes" note="마지막 거래일 기준">
         이날의 시세
       </Kicker>
-      <MarketStrip quotes={briefing.quotes} selected={ticker} onSelect={setPicked} />
+      <QuoteTabs quotes={briefing.quotes} selected={ticker} onSelect={setPicked} />
       <div className="panel">
         <MarketBoard quotes={briefing.quotes} selected={ticker} onSelect={setPicked} />
       </div>
@@ -26,6 +27,7 @@ function DayMarket({ briefing }: { briefing: Briefing }) {
   );
 }
 
+/** 지난 브리핑 한 장(/briefings/:date)과 그날의 시세. 없는 날짜면 없다고 알린다 */
 export function BriefingPage() {
   const { date = "" } = useParams();
   const state = useApi(() => api.briefing(date), date);

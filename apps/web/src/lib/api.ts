@@ -77,6 +77,7 @@ export class ApiError extends Error {
   }
 }
 
+/** /api 호출 공용 함수. 실패하면 서버가 준 detail 문구를 담은 ApiError 를 던진다 */
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     ...init,

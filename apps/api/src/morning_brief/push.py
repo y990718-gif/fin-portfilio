@@ -27,6 +27,7 @@ _TTL_SECONDS = 12 * 3600
 
 
 def is_allowed_endpoint(endpoint: str) -> bool:
+    """알려진 푸시 서비스(Apple·Google·Mozilla·Microsoft)의 https 주소인지. 서버가 아무 곳으로나 요청하지 않게 막는다."""
     try:
         url = urlsplit(endpoint)
         port = url.port
@@ -89,6 +90,7 @@ def broadcast(db: Database, settings: Settings, payload: dict) -> dict:
 
 
 def briefing_payload(briefing: dict) -> dict:
+    """아침 브리핑 알림. 본문은 3줄 요약 첫 줄(없으면 제목), 누르면 그날 브리핑을 연다."""
     summary = (briefing.get("content") or {}).get("summary") or []
     return {
         "title": "오늘의 AI 브리핑",
@@ -98,6 +100,7 @@ def briefing_payload(briefing: dict) -> dict:
 
 
 def alert_payload(alert: dict) -> dict:
+    """긴급 이슈 알림. 누르면 이슈·일정 탭을 연다."""
     return {"title": f"긴급 · {alert['category']}", "body": alert["headline"], "url": "/issues"}
 
 

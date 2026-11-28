@@ -1,3 +1,5 @@
+// 시세 추이 그래프: 지표 카드 안 작은 추이선(Sparkline)과 시장 탭의 큰 그래프(QuoteChart).
+// 기록은 /api/quotes/{ticker}/history 에서 받고, 지난 브리핑을 볼 때는 그날까지만 그린다.
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { api, useApi, type Quote } from "../lib/api";

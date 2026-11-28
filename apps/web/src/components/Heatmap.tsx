@@ -1,3 +1,5 @@
+// 나스닥 100 히트맵: 업종 → 종목 순으로 칸을 나누고(넓이 = 시가총액) 등락률로 칠한다.
+// 히트맵만 미국식 색(상승 초록·하락 빨강)이고, 고른 종목·오른/내린 종목·숫자표를 함께 둔다.
 import { useMemo, useState, type PointerEvent } from "react";
 
 import { api, useApi, type MarketMapItem } from "../lib/api";
@@ -6,7 +8,8 @@ import { dateParts, direction, formatPctArrow } from "../lib/format";
 import { squarify, type Rect } from "../lib/treemap";
 import { Icon } from "./Icon";
 
-// 등락률 구간. 한국 관례대로 상승 빨강(u), 하락 파랑(d), 거의 그대로면 회색. 색은 styles.css 의 --hm-* 토큰
+// 등락률 구간. 히트맵만 미국식으로 상승 초록(u), 하락 빨강(d), 거의 그대로면 회색 (사용자 요청).
+// 나머지 화면은 한국식(상승 빨강·하락 파랑) 그대로다. 색은 styles.css 의 --hm-* 토큰
 const STEPS = [0.5, 2, 4];
 const LEGEND = ["−4%", "−2%", "−0.5", "0", "+0.5", "+2%", "+4%"];
 const LEGEND_CLASS = ["hm-d3", "hm-d2", "hm-d1", "hm-0", "hm-u1", "hm-u2", "hm-u3"];
@@ -97,11 +100,13 @@ function Movers({ title, items }: { title: string; items: MarketMapItem[] }) {
   );
 }
 
+/** 나스닥 100 히트맵 패널. 칸을 누르면 그 종목 정보를 아래(넓은 PC 는 옆 단)에 보여 주고, 표로도 볼 수 있다 */
 export function Heatmap() {
   const state = useApi(api.heatmap, "heatmap");
   const [ref, width] = useWidth<HTMLDivElement>();
   const [picked, setPicked] = useState<string | null>(null);
   const data = state.status === "ready" ? state.data : null;
+  // 768px 부터(태블릿·PC)는 가로로 긴 판, 휴대폰은 세로로 긴 판으로 그려 칸이 너무 납작해지지 않게 한다
   const height =
     width >= 768
       ? Math.round(Math.min(640, Math.max(420, width * 0.56)))
@@ -136,84 +141,93 @@ export function Heatmap() {
         )}
       </h2>
 
-      <div ref={ref} className="hm-plot" style={{ height }}>
-        {state.status === "loading" && <p className="chart-empty">불러오는 중…</p>}
-        {state.status === "error" && (
-          <p className="chart-empty">히트맵 데이터가 아직 없어요. 내일 아침 브리핑 때 채워져요.</p>
-        )}
-        {width > 0 && tiles.length > 0 && (
-          <svg
-            width={width}
-            height={height}
-            role="img"
-            aria-label={`나스닥 100 종목 ${tiles.length}개. 칸 크기는 시가총액, 색은 등락률`}
-            onPointerDown={pick}
-            onPointerMove={(e) => e.pointerType === "mouse" && pick(e)}
-          >
-            {boxes.map((box) => (
-              <g key={box.name}>
-                <rect className="hm-sector" x={box.x} y={box.y} width={box.w} height={box.h} />
-                {box.showName && (
-                  <text className="hm-sector-name" x={box.x + 6} y={box.y + 12}>
-                    {box.name}
-                  </text>
-                )}
-              </g>
-            ))}
-            {tiles.map((tile) => (
-              <g
-                key={tile.item.symbol}
-                data-symbol={tile.item.symbol}
-                className={`hm-tile ${tone(tile.item.change_pct)}`}
-              >
-                {/* 1.5px 틈으로 칸을 나눈다 (테두리 선 대신 바탕색) */}
-                <rect
-                  x={tile.x + 0.75}
-                  y={tile.y + 0.75}
-                  width={Math.max(tile.w - 1.5, 0)}
-                  height={Math.max(tile.h - 1.5, 0)}
-                  className={tile.item.symbol === picked ? "is-picked" : undefined}
-                />
-                <TileLabel tile={tile} />
-              </g>
-            ))}
-          </svg>
-        )}
-      </div>
-
-      <p className="hm-readout" aria-live="polite">
-        {current ? (
-          <>
-            <b>{current.symbol}</b>
-            <span>{current.name}</span>
-            <span className="muted-text">{current.sector}</span>
-            {current.price !== null && (
-              <span className="num">${current.price.toLocaleString("en-US")}</span>
-            )}
-            <b className={`num ${direction(current.change_pct)}`}>
-              {formatPctArrow(current.change_pct)}
-            </b>
-            <span className="muted-text">시가총액 {formatCap(current.market_cap)}</span>
-          </>
-        ) : (
-          <span className="muted-text">칸을 누르면 종목 정보가 보여요 · 칸 크기는 시가총액</span>
-        )}
-      </p>
-
-      <div className="hm-legend" aria-label="색 범례: 하락은 파랑, 상승은 빨강">
-        {LEGEND.map((label, i) => (
-          <span key={label} className={`hm-key ${LEGEND_CLASS[i]}`}>
-            {label}
-          </span>
-        ))}
-      </div>
-
-      {sorted.length > 0 && (
-        <div className="movers-grid">
-          <Movers title="많이 오른 종목" items={sorted.slice(0, 5)} />
-          <Movers title="많이 내린 종목" items={[...sorted].reverse().slice(0, 5)} />
+      {/* 넓은 PC 에서는 오른쪽에 고른 종목·범례·오른/내린 종목 단을 둔다 */}
+      <div className="hm-body">
+        <div ref={ref} className="hm-plot" style={{ height }}>
+          {state.status === "loading" && <p className="chart-empty">불러오는 중…</p>}
+          {state.status === "error" && (
+            <p className="chart-empty">
+              히트맵 데이터가 아직 없어요. 내일 아침 브리핑 때 채워져요.
+            </p>
+          )}
+          {width > 0 && tiles.length > 0 && (
+            <svg
+              width={width}
+              height={height}
+              role="img"
+              aria-label={`나스닥 100 종목 ${tiles.length}개. 칸 크기는 시가총액, 색은 등락률`}
+              onPointerDown={pick}
+              onPointerMove={(e) => e.pointerType === "mouse" && pick(e)}
+            >
+              {boxes.map((box) => (
+                <g key={box.name}>
+                  <rect className="hm-sector" x={box.x} y={box.y} width={box.w} height={box.h} />
+                  {box.showName && (
+                    <text className="hm-sector-name" x={box.x + 6} y={box.y + 12}>
+                      {box.name}
+                    </text>
+                  )}
+                </g>
+              ))}
+              {tiles.map((tile) => (
+                <g
+                  key={tile.item.symbol}
+                  data-symbol={tile.item.symbol}
+                  className={`hm-tile ${tone(tile.item.change_pct)}`}
+                >
+                  {/* 1.5px 틈으로 칸을 나눈다 (테두리 선 대신 바탕색) */}
+                  <rect
+                    x={tile.x + 0.75}
+                    y={tile.y + 0.75}
+                    width={Math.max(tile.w - 1.5, 0)}
+                    height={Math.max(tile.h - 1.5, 0)}
+                    className={tile.item.symbol === picked ? "is-picked" : undefined}
+                  />
+                  <TileLabel tile={tile} />
+                </g>
+              ))}
+            </svg>
+          )}
         </div>
-      )}
+
+        <div className="hm-side">
+          <p className="hm-readout" aria-live="polite">
+            {current ? (
+              <>
+                <b>{current.symbol}</b>
+                <span>{current.name}</span>
+                <span className="muted-text">{current.sector}</span>
+                {current.price !== null && (
+                  <span className="num">${current.price.toLocaleString("en-US")}</span>
+                )}
+                <b className={`num ${direction(current.change_pct)}`}>
+                  {formatPctArrow(current.change_pct)}
+                </b>
+                <span className="muted-text">시가총액 {formatCap(current.market_cap)}</span>
+              </>
+            ) : (
+              <span className="muted-text">
+                칸을 누르면 종목 정보가 보여요 · 칸 크기는 시가총액
+              </span>
+            )}
+          </p>
+
+          <div className="hm-legend" aria-label="색 범례: 하락은 빨강, 상승은 초록">
+            {LEGEND.map((label, i) => (
+              <span key={label} className={`hm-key ${LEGEND_CLASS[i]}`}>
+                {label}
+              </span>
+            ))}
+          </div>
+
+          {sorted.length > 0 && (
+            <div className="movers-grid">
+              <Movers title="많이 오른 종목" items={sorted.slice(0, 5)} />
+              <Movers title="많이 내린 종목" items={[...sorted].reverse().slice(0, 5)} />
+            </div>
+          )}
+        </div>
+      </div>
 
       {data && (
         <details className="chart-table">
@@ -245,7 +259,7 @@ export function Heatmap() {
         </details>
       )}
       <p className="caption">
-        Nasdaq 제공 · 장 마감 기준 값 그대로 · 색은 한국식 (상승 빨강, 하락 파랑)
+        Nasdaq 제공 · 장 마감 기준 값 그대로 · 히트맵만 미국식 색 (상승 초록, 하락 빨강)
       </p>
     </section>
   );

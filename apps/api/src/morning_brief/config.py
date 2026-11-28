@@ -60,6 +60,7 @@ class Settings:
 
 
 def load_settings() -> Settings:
+    """환경변수로 Settings 를 만든다. 비어 있으면 기본값을 쓴다. 보통은 캐시하는 get_settings 를 쓴다."""
     return Settings(
         mongodb_uri=_env("MONGODB_URI", "mongodb://localhost:27017"),
         mongodb_db=_env("MONGODB_DB", "morning_brief"),

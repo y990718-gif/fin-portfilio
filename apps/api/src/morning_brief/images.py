@@ -52,6 +52,7 @@ class _MetaImage(HTMLParser):
 
 
 def find_image_url(page_url: str, session: requests.Session) -> str | None:
+    """기사 페이지 앞부분에서 대표 이미지(og:image 등) 주소를 찾는다. 구글 뉴스나 공용 로고·기본 이미지면 None."""
     if not page_url or urlparse(page_url).hostname in SKIP_HOSTS:
         return None
     with session.get(page_url, timeout=TIMEOUT, stream=True, headers={"User-Agent": USER_AGENT}) as r:
@@ -71,6 +72,7 @@ def find_image_url(page_url: str, session: requests.Session) -> str | None:
 
 
 def fetch_image(url: str, session: requests.Session) -> bytes:
+    """이미지 원본을 받는다. 이미지가 아니거나 MAX_IMAGE 를 넘으면 ValueError."""
     with session.get(url, timeout=TIMEOUT, stream=True, headers={"User-Agent": USER_AGENT}) as r:
         r.raise_for_status()
         if not r.headers.get("Content-Type", "").startswith("image/"):

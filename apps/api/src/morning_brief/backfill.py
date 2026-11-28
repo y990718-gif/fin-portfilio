@@ -25,6 +25,7 @@ def _image_candidate(link: str) -> str | None:
 
 
 def run_backfill(settings: Settings, db: Database, *, limit: int, dry_run: bool) -> int:
+    """최신 브리핑부터 limit 개까지 빠진 항목을 채운다. dry_run 은 저장만 안 한다(GPT 요금은 든다). 실패가 있으면 1."""
     client = (
         OpenAI(api_key=settings.openai_api_key, timeout=300, max_retries=2)
         if settings.openai_api_key
