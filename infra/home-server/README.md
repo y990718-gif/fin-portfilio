@@ -1,7 +1,8 @@
 # 홈서버 운영
 
 친구(김영웅)가 직접 운영해 보는 서버다. 가원의 홈서버 안 **LXD 컨테이너 `fin-brief`** 하나에 앱 전체가
-들어 있고, 친구는 이 컨테이너 안에서 root 다. 호스트·Tailscale·컨테이너 생성은 가원이 관리한다.
+들어 있고, 친구는 이 컨테이너 안에서 root 다. 뉴스 사진은 옆의 전용 컨테이너 **`fin-storage`**(Garage)에 둔다.
+호스트·Tailscale·컨테이너 생성은 가원이 관리한다.
 
 | 컨테이너 안에서 도는 것 | 하는 일 |
 |---|---|
@@ -15,6 +16,8 @@
 
 컨테이너 ──인터넷만──> MongoDB Atlas · OpenAI · 시세·뉴스 · Apple 푸시
           (집 LAN·호스트·tailnet 으로는 나갈 수 없다)
+
+fin-brief(10.200.0.10) ──S3 :3900──> fin-storage(10.200.0.20, Garage)   ← 이 길만 열려 있다
 ```
 
 ## 접속
@@ -150,6 +153,10 @@ journalctl -u morning-brief-api -n 100
 # 지금 한 번 만들기 (알림까지 보냄. 알림 없이: run --no-push)
 sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
   /opt/morning-brief/apps/api/.venv/bin/morning-brief run'
+
+# 지난 브리핑에 키워드·한 줄 결론·뉴스 분류(GPT 요금)와 뉴스 사진 채우기. 이미 채운 것은 건너뛴다
+sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
+  /opt/morning-brief/apps/api/.venv/bin/morning-brief backfill --limit 60'   # 미리보기: --dry-run --limit 1
 ```
 
 아이폰에서는 `https://gawon-dev.tail7c7524.ts.net:10000` 을 Safari 로 열어 홈 화면에 추가한다.
@@ -162,6 +169,7 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
 | 컨테이너 망 | `10.200.0.0/24`. 집 LAN·호스트·tailnet 차단, 인터넷만 허용 |
 | 포트 연결 | LXD proxy: 호스트 `127.0.0.1:8100` ↔ 컨테이너 `127.0.0.1:8000` |
 | 공개 주소 | Tailscale Funnel `:10000` → `127.0.0.1:8100` |
+| 사진 스토리지 | LXD `fin-storage`, `10.200.0.20`, CPU 1 / RAM 512MiB / 디스크 10GiB, Garage v2.1.0 |
 
 ### 컨테이너 만들기 (호스트, sudo)
 
@@ -208,6 +216,59 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
 
 되돌리기: `tailscale funnel --https=10000 off` → `lxc delete -f fin-brief` → `lxc network unset lxdbr0 security.acls`
 → `lxc network acl delete fin-brief` → `sudo ufw status numbered` 로 위 규칙을 찾아 지운다.
+
+### 사진 스토리지 컨테이너 `fin-storage` (호스트, 가원)
+
+뉴스 대표 사진을 두는 S3 호환 스토리지. `fin-brief` 만 `:3900` 으로 들어올 수 있고 호스트·LAN·tailnet 에서는
+닿지 않는다. 관리 화면은 없고 `garage` 명령으로 본다. 만든 날 2026-11-28.
+
+1. 컨테이너 (같은 `lxdbr0`·ACL `fin-brief` 를 쓴다):
+
+   ```bash
+   lxc init ubuntu:24.04 fin-storage -c limits.cpu=1 -c limits.memory=512MiB -c limits.memory.enforce=hard \
+     -c limits.processes=1024 -c boot.autostart=true -c security.idmap.isolated=true -d root,size=10GiB
+   lxc config device override fin-storage eth0 ipv4.address=10.200.0.20
+   # 이 LXD(5.21)는 NIC 단위 ACL 을 받지 않으므로 망 ACL 에 목적지까지 좁힌 허용 규칙을 넣는다
+   lxc network acl rule add fin-brief ingress action=allow protocol=tcp \
+     source=10.200.0.10/32 destination=10.200.0.20/32 destination_port=3900
+   lxc start fin-storage
+   ```
+
+2. Garage 설치 (컨테이너 안, root): 공식 배포처에서 단일 실행 파일을 받는다.
+
+   ```bash
+   curl -fsSL -o /usr/local/bin/garage \
+     https://garagehq.deuxfleurs.fr/_releases/v2.1.0/x86_64-unknown-linux-musl/garage
+   chmod 755 /usr/local/bin/garage   # sha256 543b0414d1464ab855ebe9b843938a5e5361fd24436891ce3dff9e03d02839d8
+   useradd --system --home-dir /var/lib/garage --shell /usr/sbin/nologin garage
+   mkdir -p /var/lib/garage/meta /var/lib/garage/data && chown -R garage:garage /var/lib/garage
+   ```
+
+   `/etc/garage.toml` (root:garage 640): `replication_factor = 1`, `db_engine = "sqlite"`,
+   `rpc_bind_addr = "127.0.0.1:3901"`, `[s3_api] api_bind_addr = "0.0.0.0:3900"`, `s3_region = "garage"`,
+   `[admin] api_bind_addr = "127.0.0.1:3903"`. `rpc_secret`·`admin_token` 은 `openssl rand` 로 만들어 파일에만 둔다.
+   서비스는 `/etc/systemd/system/garage.service` (User=garage, ProtectSystem=strict, ReadWritePaths=/var/lib/garage).
+
+3. 저장 공간·버킷·앱 키:
+
+   ```bash
+   garage -c /etc/garage.toml status                        # 노드 ID 확인
+   garage -c /etc/garage.toml layout assign -z home -c 8G <노드ID>
+   garage -c /etc/garage.toml layout apply --version 1
+   garage -c /etc/garage.toml bucket create news-images
+   garage -c /etc/garage.toml key create fin-brief-app      # Key ID·Secret key 가 한 번 나온다
+   garage -c /etc/garage.toml bucket allow --read --write news-images --key fin-brief-app
+   ```
+
+   나온 키는 `fin-brief` 의 `/etc/morning-brief/app.env` 에만 넣는다 (`S3_ENDPOINT='10.200.0.20:3900'`,
+   `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET='news-images'`, `S3_REGION='garage'`). 채팅·문서에 붙이지 않는다.
+   설정 후 `systemctl restart morning-brief-api morning-brief-worker`.
+
+4. 확인: `lxc exec fin-brief -- curl -s -o /dev/null -w '%{http_code}' http://10.200.0.20:3900/` → `403`(키 없으면 거절,
+   길은 열림). 호스트에서 같은 주소는 연결 실패여야 한다. 쌓인 양은 `garage -c /etc/garage.toml bucket info news-images`.
+
+되돌리기: `lxc delete -f fin-storage` → `lxc network acl edit fin-brief` 에서 `10.200.0.20` 규칙 삭제 →
+`app.env` 의 `S3_*` 줄 삭제 후 서비스 재시작 (사진 없이 브리핑은 그대로 만들어진다).
 
 ### main 첫 머지 순서
 

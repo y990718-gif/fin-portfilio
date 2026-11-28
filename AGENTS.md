@@ -62,7 +62,9 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 |---|---|
 | `apps/api/src/morning_brief/collect/market.py` | 시세 수집 (yfinance). 지표 추가는 `TICKERS`에 |
 | `apps/api/src/morning_brief/collect/news.py` | 뉴스 RSS 수집. 출처 추가는 `FEEDS`에 |
-| `apps/api/src/morning_brief/summarize.py` | GPT 요약. 말투·규칙은 `SYSTEM_PROMPT`, 항목은 `BriefingDraft` |
+| `apps/api/src/morning_brief/summarize.py` | GPT 요약. 말투·규칙은 `SYSTEM_PROMPT`, 항목은 `BriefingDraft`(키워드·한 줄 결론·뉴스 분류 포함) |
+| `apps/api/src/morning_brief/images.py` | 뉴스 대표 사진을 받아 640px WebP 로 줄여 `fin-storage`(Garage)에 저장, `/api/images/` 로 내보냄 |
+| `apps/api/src/morning_brief/backfill.py` | 지난 브리핑에 나중에 생긴 항목(키워드·결론·분류·사진)을 채우는 `morning-brief backfill` |
 | `apps/api/src/morning_brief/pipeline.py` | 한 번 실행: 수집 → 요약 → DB 저장 → 알림(·Notion) |
 | `apps/api/src/morning_brief/store.py` · `db.py` | MongoDB 읽기·쓰기, 컬렉션과 인덱스 |
 | `apps/api/src/morning_brief/api/routes.py` | 앱이 부르는 API (`/api/...`) |
@@ -81,6 +83,8 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 3. `BriefingView.tsx`에 섹션(`Kicker` + 아이콘)을, `markdown.py`(Notion용)에 같은 내용을 추가합니다.
    좁은 화면에서 몇 번째에 보일지는 `styles.css`의 `order`로 정합니다.
 4. `apps/api/tests/test_summarize.py`의 `_draft()`에 값을 넣고 `pnpm check`로 검사합니다.
+5. 이미 쌓인 브리핑에도 채우려면 `summarize.write_extras`(저장된 내용만 읽혀 만드는 요약)에 같은 항목을 넣고,
+   배포 뒤 서버에서 `morning-brief backfill --dry-run --limit 1` 로 확인한 다음 `backfill` 을 돌립니다(GPT 요금이 듭니다).
 
 ## 먼저 확인받을 것
 
@@ -94,7 +98,9 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 ## 개발 규칙
 
 - **화면에 이모지를 쓰지 않는다**: 아이콘은 `apps/web/src/assets/icons/`에 24×24 SVG로 그리고 `Icon`으로 씁니다. 색은 글자색을 따릅니다.
-  디자인은 "조간 신문 + 은행 장부" 콘셉트입니다(종이색 바탕, 괘선, 제목 명조, 숫자 고정폭). 카드·그림자·둥근 모서리를 다시 들이지 않습니다.
+  디자인은 "은행 창구 단말 + 통장" 콘셉트입니다(초록 기운 회색 바탕, 만원권 초록 강조, 제호만 Black Han Sans, 숫자 고정폭).
+  그래프·표처럼 따로 떨어진 것만 흰 패널에 올리고, 줄글은 바탕에 바로 둡니다. 색은 `styles.css` 맨 위 토큰만 쓰고,
+  라이트·다크 값을 함께 고칩니다(다크 값은 두 블록에 똑같이). 상승·하락 색을 바꾸면 색약 대비를 다시 확인합니다.
 - **숫자는 AI가 만들지 않는다**: 시세 표는 코드가 직접 그립니다(`QuoteBoard.tsx`, `markdown.quote_line`). GPT에게는 제공한 숫자만 쓰도록 지시합니다.
 - **링크도 AI가 만들지 않는다**: GPT는 기사 번호(`article_id`)만 고르고, 코드가 실제 링크를 붙입니다(`summarize.attach_links`).
 - **일부가 실패해도 브리핑은 나온다**: 시세·뉴스 출처 하나가 실패하면 건너뜁니다. GPT가 실패하면 `status: "fallback"`으로 시세와 헤드라인만 저장합니다.
