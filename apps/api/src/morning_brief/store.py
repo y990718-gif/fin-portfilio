@@ -47,6 +47,11 @@ def save_briefing(db: Database, briefing: dict) -> None:
     db.briefings.replace_one({"date": briefing["date"]}, briefing, upsert=True)
 
 
+def update_content(db: Database, date_iso: str, fields: dict) -> None:
+    """저장된 브리핑의 content 안 필드만 바꾼다. 나중에 채우는 항목(키워드·이미지 등)에 쓴다."""
+    db.briefings.update_one({"date": date_iso}, {"$set": {f"content.{k}": v for k, v in fields.items()}})
+
+
 def latest_briefing(db: Database) -> dict | None:
     return db.briefings.find_one({}, _BRIEFING_PUBLIC, sort=[("date", DESCENDING)])
 

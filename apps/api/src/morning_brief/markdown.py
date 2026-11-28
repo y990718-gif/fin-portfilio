@@ -18,18 +18,27 @@ def _bullets(lines: list[str]) -> list[str]:
     return [f"- {line}" for line in lines]
 
 
+def _section(title: str, content: dict, key: str) -> list[str]:
+    """분야 제목 + (있으면) 한 줄 결론 + 줄글. 한 줄 결론은 나중에 생긴 항목이라 옛 브리핑에는 없다."""
+    takeaway = (content.get("takeaways") or {}).get(key)
+    return [title, *([f"**{takeaway}**"] if takeaway else []), *_bullets(content[key]), ""]
+
+
 def briefing_markdown(briefing: dict) -> str:
     content = briefing.get("content")
     lines: list[str] = []
     if content:
-        lines += ["## 🧭 오늘의 3줄 요약", *_bullets(content["summary"]), ""]
-        lines += ["## 📈 증시", *_bullets(content["stocks"]), ""]
-        lines += ["## 💱 환율", *_bullets(content["fx"]), ""]
-        lines += ["## 🏦 금리·원자재", *_bullets(content["rates_commodities"]), ""]
+        lines += ["## 🧭 오늘의 3줄 요약", *_bullets(content["summary"])]
+        if content.get("keywords"):
+            lines.append(f"- 키워드: {' · '.join(content['keywords'])}")
+        lines.append("")
+        lines += _section("## 📈 증시", content, "stocks")
+        lines += _section("## 💱 환율", content, "fx")
+        lines += _section("## 🏦 금리·원자재", content, "rates_commodities")
         lines.append("## 📰 주요 뉴스")
         for i, news in enumerate(content["top_news"], start=1):
             lines += [
-                f"### {i}. {news['title']}",
+                f"### {i}. {f'[{news["category"]}] ' if news.get('category') else ''}{news['title']}",
                 f"- 요약: {news['summary']}",
                 f"- 은행원 관점: {news['bank_view']}",
                 f"- [원문 · {news['source']}]({news['link']})",

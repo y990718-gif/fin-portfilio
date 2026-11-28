@@ -6,6 +6,8 @@ GPT 에게는 정해진 구조(BriefingDraft)로만 답하게 한다. 숫자는 
 
 from __future__ import annotations
 
+from typing import Literal
+
 from openai import OpenAI
 from pydantic import BaseModel, Field
 
@@ -25,6 +27,10 @@ SYSTEM_PROMPT = """\
 """
 
 
+# 뉴스 분류. 앱이 뉴스 옆에 꼬리표로 보여 준다
+NewsCategory = Literal["금리", "환율", "증시", "은행", "부동산", "정책", "기업", "해외"]
+
+
 class NewsPick(BaseModel):
     article_id: int = Field(description="[뉴스 목록]에서 고른 기사 번호")
     title: str = Field(description="뉴스 제목을 짧게 다듬은 것")
@@ -32,6 +38,18 @@ class NewsPick(BaseModel):
     bank_view: str = Field(
         description="은행원 관점: 예대마진, 대출 수요, 건전성, 외환, 규제 등 은행 업무와의 연결 1줄"
     )
+    category: NewsCategory = Field(description="이 뉴스를 가장 잘 나타내는 분류 하나")
+
+
+class Takeaways(BaseModel):
+    """분야별 한 줄 결론. 앱이 각 분야 맨 위에 굵게 보여 주고, 아래 줄글은 근거가 된다."""
+
+    stocks: str = Field(description="증시 한 줄 결론. 25자 안팎, 숫자 없이 방향과 이유만")
+    fx: str = Field(description="환율 한 줄 결론. 25자 안팎, 숫자 없이 방향과 이유만")
+    rates_commodities: str = Field(description="금리·원자재 한 줄 결론. 25자 안팎, 숫자 없이 방향과 이유만")
+
+
+KEYWORDS_DESCRIPTION = "오늘 브리핑을 대표하는 키워드 3~5개. 각각 2~8자 명사, 숫자 없이"
 
 
 class Term(BaseModel):
@@ -53,12 +71,14 @@ class BriefingDraft(BaseModel):
         description="원/달러 중심 환율 움직임의 원인과 은행·수출입 기업·개인에게 주는 영향, 2~3줄"
     )
     rates_commodities: list[str] = Field(description="미 국채 금리, 유가, 금 흐름과 의미, 2~3줄")
+    takeaways: Takeaways
     top_news: list[NewsPick] = Field(description="오늘의 주요 뉴스 5개")
     bank_issues: list[str] = Field(
         description="금융당국, 한국은행, 시중은행 관련 소식 2~3개. 없으면 '특별한 이슈 없음' 한 줄"
     )
     term: Term
     interview: Interview
+    keywords: list[str] = Field(description=KEYWORDS_DESCRIPTION)
 
 
 def build_user_message(date_label: str, quotes: list[Quote], articles: list[Article]) -> str:
@@ -88,6 +108,7 @@ def attach_links(draft: BriefingDraft, articles: list[Article]) -> dict:
                 "title": pick.title,
                 "summary": pick.summary,
                 "bank_view": pick.bank_view,
+                "category": pick.category,
                 "source": article.source,
                 "link": article.link,
             }
@@ -121,3 +142,67 @@ def write_briefing(
             f"incomplete={response.incomplete_details})"
         )
     return attach_links(draft, articles)
+
+
+# ── 이미 쌓인 브리핑에 새 항목 채우기 ─────────────────────────────
+# 키워드·한 줄 결론·뉴스 분류가 생기기 전에 만든 브리핑에, 저장된 내용만 읽혀 이 세 가지를 채운다.
+
+EXTRAS_PROMPT = """\
+아래는 이미 완성된 아침 경제 브리핑입니다. 이 내용에만 근거해서 요청한 항목을 채우세요.
+새로운 사실이나 숫자를 더하지 마세요. 쉬운 한국어로, 마크다운 기호 없이 쓰세요.
+"""
+
+
+class NewsTag(BaseModel):
+    news_no: int = Field(description="[주요 뉴스]의 번호")
+    category: NewsCategory
+
+
+class BriefingExtras(BaseModel):
+    takeaways: Takeaways
+    keywords: list[str] = Field(description=KEYWORDS_DESCRIPTION)
+    news_categories: list[NewsTag] = Field(description="[주요 뉴스] 각각의 분류")
+
+
+def _extras_message(content: dict) -> str:
+    news = "\n".join(
+        f"{i}. {n['title']} | {n['summary']}" for i, n in enumerate(content.get("top_news", []), start=1)
+    )
+    return (
+        "[3줄 요약]\n"
+        + "\n".join(content.get("summary", []))
+        + "\n\n[증시]\n"
+        + "\n".join(content.get("stocks", []))
+        + "\n\n[환율]\n"
+        + "\n".join(content.get("fx", []))
+        + "\n\n[금리·원자재]\n"
+        + "\n".join(content.get("rates_commodities", []))
+        + "\n\n[주요 뉴스]\n"
+        + (news or "- (없음)")
+    )
+
+
+def write_extras(client: OpenAI, model: str, reasoning_effort: str | None, content: dict) -> dict:
+    """저장된 브리핑 내용으로 키워드·한 줄 결론·뉴스 분류를 만든다. 반환값은 content 에 덮어쓸 필드들."""
+    options = {"reasoning": {"effort": reasoning_effort}} if reasoning_effort else {}
+    response = client.responses.parse(
+        model=model,
+        instructions=EXTRAS_PROMPT,
+        input=_extras_message(content),
+        text_format=BriefingExtras,
+        max_output_tokens=4_000,
+        **options,
+    )
+    extras = response.output_parsed
+    if extras is None:
+        raise RuntimeError(f"GPT 응답을 해석하지 못했습니다 (status={response.status})")
+    categories = {tag.news_no: tag.category for tag in extras.news_categories}
+    top_news = [
+        {**news, "category": categories.get(i, news.get("category"))}
+        for i, news in enumerate(content.get("top_news", []), start=1)
+    ]
+    return {
+        "takeaways": extras.takeaways.model_dump(),
+        "keywords": extras.keywords,
+        "top_news": top_news,
+    }
