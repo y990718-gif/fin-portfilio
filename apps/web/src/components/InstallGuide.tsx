@@ -1,4 +1,4 @@
-// 아이폰 홈 화면 추가 안내. 홈 화면 앱으로 열어야 알림을 켤 수 있어서 AI 브리핑·설정 탭에 띄운다.
+// 아이폰 홈 화면 추가 안내. 홈 화면 앱으로 열어야 알림을 켤 수 있어서 AI 브리핑·설정 화면에 띄운다.
 import { Icon } from "./Icon";
 
 /**
@@ -22,7 +22,7 @@ export function InstallGuide({ open = false }: { open?: boolean }) {
         <li>
           <strong>홈 화면에 추가</strong>를 눌러요.
         </li>
-        <li>홈 화면에 생긴 아이콘으로 앱을 열고, 설정 탭에서 알림을 켜요.</li>
+        <li>홈 화면에 생긴 아이콘으로 앱을 열고, 오른쪽 위 설정 버튼에서 알림을 켜요.</li>
       </ol>
     </details>
   );

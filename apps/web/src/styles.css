@@ -282,7 +282,8 @@ a {
   border-radius: 6px;
 }
 
-.theme-button {
+.theme-button,
+.icon-link {
   display: grid;
   place-items: center;
   width: 44px;
@@ -294,9 +295,16 @@ a {
   color: var(--ink);
 }
 
-.theme-button .icon {
+.theme-button .icon,
+.icon-link .icon {
   width: 18px;
   height: 18px;
+}
+
+/* 설정(아이콘 버튼): 지금 설정 화면이면 초록 테두리 */
+.icon-link.active {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .top-nav {
@@ -1654,7 +1662,8 @@ mark {
     color: var(--ink);
   }
 
-  .theme-button:hover {
+  .theme-button:hover,
+  .icon-link:hover {
     background: var(--surface-2);
   }
 }
@@ -2848,7 +2857,8 @@ a.ev-row:hover {
     height: 36px;
   }
 
-  .theme-button {
+  .theme-button,
+  .icon-link {
     width: 40px;
     height: 40px;
     margin-bottom: 14px;
@@ -3674,6 +3684,584 @@ a.ev-row:hover {
   stroke-width: 1.8;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+}
+
+/* ── 공부 탭 ──────────────────────────────
+   모바일: 오늘 할 것 → 필기 개념 → 면접 연습 → 확인 퀴즈 → 테마 노트(+ 오답 노트) 순으로 한 줄.
+   PC(1024~): 왼쪽 읽기(개념·면접, 바탕에 바로) + 오른쪽 400 하기(오늘 할 것·퀴즈·테마 노트, 흰 패널), 아래 끝을 맞춘다 */
+.study-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin-top: 16px;
+}
+
+.study-main,
+.study-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.study-empty {
+  padding: 16px 0;
+}
+
+/* 오늘 할 것: 세 단계(다 하면 초록) + 연속 일수 */
+.study-steps {
+  padding: 14px 16px;
+}
+
+.study-steps h2,
+.quiz h2,
+.theme-notes h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.study-streak {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.study-steps ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.study-steps li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.study-steps li.is-done {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.study-steps .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+/* 필기 개념: 줄글이라 바탕에 바로, 줄로 나눈다. 테마 꼬리표는 금리 결정 꼬리표와 같은 초록 */
+.concept {
+  padding: 14px 0 6px;
+  border-top: 1px solid var(--hair);
+}
+
+.topic-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.concept h3 {
+  margin-top: 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.concept p {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  line-height: 1.65;
+}
+
+.concept-news {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.concept-news .icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+.study-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.study-done .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-faint);
+}
+
+.study-done.is-done {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+  cursor: default;
+  opacity: 1;
+}
+
+.study-done.is-done .icon {
+  color: var(--accent);
+}
+
+/* 면접 연습: 질문을 크게, 답변 뼈대는 접어 둔다 */
+.interview-q {
+  margin-top: 2px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+}
+
+.interview-hint {
+  margin-top: 6px;
+  color: var(--ink-faint);
+  font-size: 0.76rem;
+}
+
+.interview-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.interview-answer {
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.interview-answer summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.interview-answer ol {
+  margin: 0;
+  padding: 0 0 12px 18px;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+.follow-up {
+  padding: 12px 14px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+.follow-up b {
+  display: block;
+  color: var(--ink);
+  font-size: 0.8rem;
+}
+
+/* 확인 퀴즈: 고르면 정답은 초록, 내 오답은 빨강. 굵기 대신 안쪽 그림자로 테두리를 두껍게 보여 자리가 그대로다 */
+.quiz {
+  padding: 16px;
+}
+
+.quiz h2 .num {
+  color: var(--ink-faint);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.quiz-q {
+  margin-top: 12px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.quiz-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.quiz-choices.is-ox {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.quiz-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.86rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.is-ox .quiz-choice {
+  justify-content: center;
+  min-height: 52px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.quiz-choice small {
+  flex: none;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* 답한 뒤에는 누를 수 없지만, 전역 button:disabled 처럼 흐리게 하지 않는다 (정답·오답 색이 보여야 함) */
+.quiz-choice:disabled {
+  color: var(--ink-faint);
+  cursor: default;
+  opacity: 1;
+}
+
+.quiz-choice.is-answer {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+
+.quiz-choice.is-wrong {
+  border-color: var(--up);
+  box-shadow: inset 0 0 0 1px var(--up);
+  color: var(--up);
+}
+
+.quiz-expl {
+  margin-top: 10px;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+.quiz-expl b {
+  color: var(--ink);
+}
+
+.quiz-next {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.primary-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.quiz-result p {
+  margin-top: 12px;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.quiz-result ol {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 테마 노트: 필기 테마 여덟 칸(쌓인 개념 수), 누르면 그 테마 개념이 펼쳐진다. 맨 아래에 오답 노트 */
+.theme-notes {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.theme-notes h2 .muted-text {
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.theme-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.theme-chip b {
+  color: var(--ink-faint);
+  font-size: 0.76rem;
+}
+
+.theme-chip.is-picked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.theme-chip:disabled {
+  color: var(--ink-faint);
+  cursor: default;
+  opacity: 1;
+}
+
+.theme-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme-list li {
+  border-top: 1px solid var(--hair);
+}
+
+.theme-list summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.theme-list summary .num {
+  color: var(--ink-faint);
+  font-size: 0.74rem;
+}
+
+.theme-list p {
+  padding: 0 0 10px;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+/* 오답 노트: 형광펜(--marker)을 옅게 깐 막대. 누르면 틀린 문제를 다시 푼다 */
+.wrong-note {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.wrong-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--marker) 35%, var(--surface));
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.wrong-toggle span {
+  color: var(--accent);
+}
+
+.wrong-note ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wrong-note li {
+  padding: 12px 0;
+  border-top: 1px solid var(--hair);
+}
+
+.wrong-note li small {
+  color: var(--ink-faint);
+  font-size: 0.72rem;
+}
+
+.wrong-note .quiz-q {
+  margin-top: 4px;
+}
+
+/* AI 브리핑 오른쪽 단 면접 카드 아래: 공부 탭으로 */
+.study-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.study-link .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+@media (min-width: 600px) {
+  .theme-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* PC: 오늘 할 것은 오른쪽 단 맨 위, 개념·면접은 왼쪽이 두 줄을 다 쓴다. 테마 노트가 늘어나 아래 끝을 맞춘다 */
+@media (min-width: 1024px) {
+  .study-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "main steps"
+      "main aside";
+    gap: 16px 28px;
+    align-items: stretch;
+  }
+
+  .study-steps {
+    grid-area: steps;
+  }
+
+  .study-main {
+    grid-area: main;
+  }
+
+  .study-aside {
+    grid-area: aside;
+    gap: 16px;
+  }
+
+  .study-aside .theme-notes {
+    flex: 1;
+  }
+
+  .theme-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .concept {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    column-gap: 18px;
+  }
+
+  .concept .topic-tag {
+    grid-row: 1 / span 3;
+    align-self: start;
+    justify-self: start;
+  }
+
+  .concept > :not(.topic-tag) {
+    grid-column: 2;
+  }
+
+  .concept h3 {
+    margin-top: 0;
+  }
+
+  .study-done {
+    width: auto;
+    margin-left: 158px;
+    padding: 0 16px;
+  }
+
+  .interview-q {
+    font-size: 1.35rem;
+  }
+
+  .interview-body {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    align-items: start;
+  }
+
+  .quiz-choice:not(:disabled):hover,
+  .theme-chip:not(:disabled):hover {
+    background: var(--surface-2);
+  }
+
+  .study-link:hover,
+  .wrong-toggle:hover {
+    filter: brightness(0.97);
+  }
 }
 
 /* 등장 움직임: 그래프·게이지가 화면에 들어오면(.reveal.is-in) 한 번 움직인다.

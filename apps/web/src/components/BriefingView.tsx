@@ -274,6 +274,13 @@ function FullBriefing({
               ))}
             </ol>
           </div>
+          {/* 오늘 브리핑에만: 지난 브리핑 화면에서는 공부 탭이 그날 것이 아니라 헷갈린다 */}
+          {linked && content.concepts?.length ? (
+            <Link to="/study" className="study-link">
+              <Icon name="study" />
+              필기 개념 {content.concepts.length}개 · 퀴즈 {content.quiz?.length ?? 0}문제 풀러 가기
+            </Link>
+          ) : null}
         </section>
       </aside>
     </div>
