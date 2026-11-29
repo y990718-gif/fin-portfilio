@@ -1,7 +1,7 @@
 // 백엔드(apps/api) 응답 형태와 호출 함수. 필드를 바꾸면 apps/api/src/morning_brief/pipeline.py 와 맞춘다.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-export type QuoteGroup = "증시" | "환율" | "금리·원자재";
+export type QuoteGroup = "증시" | "환율" | "금리·원자재" | "심리";
 
 export interface Quote {
   group: QuoteGroup;
@@ -68,21 +68,44 @@ export interface BriefingSummary {
   market?: { ticker: string; name: string; change_pct: number }[];
 }
 
+/** 실패 종류: 서버가 오류로 답함(http) · 시간 안에 답이 없음(timeout) · 인터넷이 끊김(offline) */
+export type FailKind = "http" | "timeout" | "offline";
+
 export class ApiError extends Error {
   readonly status: number;
+  readonly kind: FailKind;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, kind: FailKind = "http") {
     super(message);
     this.status = status;
+    this.kind = kind;
   }
 }
 
+// 이 시간 안에 답이 없으면 응답 지연 화면을 보여 준다. 홈서버가 잠깐 바빠도 기다릴 만큼은 넉넉하게
+export const REQUEST_TIMEOUT_MS = 15_000;
+
 /** /api 호출 공용 함수. 실패하면 서버가 준 detail 문구를 담은 ApiError 를 던진다 */
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      signal: controller.signal,
+      headers: { "Content-Type": "application/json", ...init?.headers },
+    });
+  } catch (error) {
+    // 시간 초과는 AbortError, 연결 자체가 안 되면 TypeError 로 온다
+    if (controller.signal.aborted) throw new ApiError(0, "응답이 늦어요", "timeout");
+    if (!navigator.onLine || error instanceof TypeError) {
+      throw new ApiError(0, "인터넷 연결이 끊겼어요", "offline");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new ApiError(response.status, body?.detail ?? `요청 실패 (${response.status})`);
@@ -145,6 +168,21 @@ export interface Alert {
   created_at: string;
 }
 
+/** CNN 공포·탐욕 지수 (0~100, 미국 증시 기준) */
+export interface Sentiment {
+  index: "fear_greed";
+  date: string;
+  score: number;
+  rating: string | null;
+  previous_close: number | null;
+  week_ago: number | null;
+  month_ago: number | null;
+  year_ago: number | null;
+  components: { key: string; name: string; about: string; score: number; rating: string | null }[];
+  history: { date: string; score: number }[];
+  source: string;
+}
+
 export interface BriefingRange {
   count: number;
   first: string | null;
@@ -175,20 +213,29 @@ export const api = {
       `/api/briefings/nearest?date=${date}`,
     ),
   heatmap: () => request<MarketMap>("/api/heatmap/latest"),
+  sentiment: () => request<Sentiment>("/api/sentiment/latest"),
   events: (days = 60) => request<MarketEvent[]>(`/api/events/upcoming?days=${days}`),
   alerts: (limit = 20) => request<Alert[]>(`/api/alerts?limit=${limit}`),
   quoteHistory,
 };
 
-type State<T> =
+type Result<T> =
   | { status: "loading" }
   | { status: "error"; error: ApiError | Error }
   | { status: "ready"; data: T };
 
-/** 화면에서 API 를 부를 때 쓰는 훅. key 가 바뀔 때만 다시 불러온다. */
-export function useApi<T>(load: () => Promise<T>, key: string): State<T> {
-  const [state, setState] = useState<State<T> & { key: string }>({ status: "loading", key });
-  // load 는 렌더마다 새로 만들어지므로 최신 것을 ref 에 담아 두고 key 로만 다시 부른다
+/** 화면이 받는 상태. reload 로 실패한 것을 다시 부른다 (다시 시도 버튼) */
+export type ApiState<T> = Result<T> & { reload: () => void };
+
+/** 화면에서 API 를 부를 때 쓰는 훅. key 가 바뀌거나 reload 를 부를 때만 다시 불러온다. */
+export function useApi<T>(load: () => Promise<T>, key: string): ApiState<T> {
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<Result<T> & { key: string; attempt: number }>({
+    status: "loading",
+    key,
+    attempt: 0,
+  });
+  // load 는 렌더마다 새로 만들어지므로 최신 것을 ref 에 담아 두고 key·attempt 로만 다시 부른다
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
@@ -197,13 +244,25 @@ export function useApi<T>(load: () => Promise<T>, key: string): State<T> {
   useEffect(() => {
     let cancelled = false;
     loadRef.current().then(
-      (data) => !cancelled && setState({ status: "ready", data, key }),
-      (error: Error) => !cancelled && setState({ status: "error", error, key }),
+      (data) => !cancelled && setState({ status: "ready", data, key, attempt }),
+      (error: Error) => !cancelled && setState({ status: "error", error, key, attempt }),
     );
     return () => {
       cancelled = true;
     };
-  }, [key]);
+  }, [key, attempt]);
 
-  return state.key === key ? state : { status: "loading" };
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+
+  // 인터넷이 끊겨 실패했다면 다시 연결될 때 저절로 다시 부른다
+  const failed = state.status === "error" && state.key === key;
+  useEffect(() => {
+    if (!failed) return;
+    window.addEventListener("online", reload);
+    return () => window.removeEventListener("online", reload);
+  }, [failed, reload]);
+
+  const current: Result<T> =
+    state.key === key && state.attempt === attempt ? state : { status: "loading" };
+  return { ...current, reload };
 }

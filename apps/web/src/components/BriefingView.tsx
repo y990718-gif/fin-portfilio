@@ -1,6 +1,6 @@
 // AI 브리핑 한 장: AI 가 썼다는 안내 → 오늘 시세 → 한눈에 → 분야별 한 줄 → 뉴스, 넓은 화면은 오른쪽 공부 카드 단.
 // GPT 요약이 없는 날(fallback)은 헤드라인만 보여 준다. 숫자·링크는 수집값 그대로다.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import type { Briefing, BriefingContent, Quote } from "../lib/api";
@@ -40,36 +40,42 @@ function Lines({ lines }: { lines: string[] }) {
   );
 }
 
-// 분야마다 결론 옆에 붙일 시세 (야후 티커). 숫자는 AI 가 아니라 수집값
+// 분야마다 결론 위에 붙일 시세 두 줄 (야후 티커). 숫자는 AI 가 아니라 수집값.
+// 카드마다 두 줄로 맞춰야 카드 모양이 같아진다
 const DESKS: {
   key: "fx" | "stocks" | "rates_commodities";
   title: string;
   icon: IconName;
   tickers: string[];
 }[] = [
-  { key: "fx", title: "환율", icon: "fx", tickers: ["KRW=X"] },
+  { key: "fx", title: "환율", icon: "fx", tickers: ["KRW=X", "DX-Y.NYB"] },
   { key: "stocks", title: "증시", icon: "stocks", tickers: ["^KS11", "^IXIC"] },
   { key: "rates_commodities", title: "금리·원자재", icon: "rates", tickers: ["^TNX", "CL=F"] },
 ];
 
-/** 결론 옆 시세 한 칸. 오늘 브리핑이면 누르면 시장 탭의 그 지표 그래프로 간다 */
-function QuoteChip({ quote, linked }: { quote: Quote; linked: boolean }) {
+/** 분야 카드 안 시세 한 줄: 이름 · 값 · 등락률. 오늘 브리핑이면 누르면 시장 탭의 그 지표 그래프로 간다 */
+function DeskQuote({ quote, linked }: { quote: Quote; linked: boolean }) {
+  // 카드가 좁아 "미 국채 10년(%)" 같은 괄호 단위는 떼고, 전체 이름은 길게 누르거나 올리면 보이게 한다
+  const short = quote.name.replace(/\s*\([^)]*\)$/, "");
   const body = (
     <>
-      <span className="chip-name">{quote.name}</span>
-      <span className="chip-value">{formatNumber(quote.price, quote.digits)}</span>
-      <span className={`chip-change ${direction(quote.change)}`}>{formatPct(quote)}</span>
+      <span className="dq-name" title={quote.name}>
+        {short}
+      </span>
+      <span className="dq-value">{formatNumber(quote.price, quote.digits)}</span>
+      <span className={`dq-change ${direction(quote.change)}`}>{formatPct(quote)}</span>
     </>
   );
   return linked ? (
-    <Link className="quote-chip" to={`/market?t=${encodeURIComponent(quote.ticker)}`}>
+    <Link className="desk-quote" to={`/market?t=${encodeURIComponent(quote.ticker)}`}>
       {body}
     </Link>
   ) : (
-    <span className="quote-chip">{body}</span>
+    <span className="desk-quote">{body}</span>
   );
 }
 
+/** 분야 카드: 제목 → 시세 두 줄 → 한 줄 결론 → 근거 보기(맨 아래). 세 카드가 같은 순서·높이다 */
 function DeskCard({
   desk,
   content,
@@ -85,20 +91,22 @@ function DeskCard({
   // 한 줄 결론이 없는 옛 브리핑은 첫 줄을 결론 자리에 둔다
   const takeaway = content.takeaways?.[desk.key] ?? lines[0];
   const rest = content.takeaways?.[desk.key] ? lines : lines.slice(1);
-  const chips = desk.tickers.flatMap((t) => quotes.filter((q) => q.ticker === t));
+  const rows = desk.tickers.flatMap((t) => quotes.filter((q) => q.ticker === t));
   return (
     <article className="desk-card">
-      <header className="desk-head">
-        <h3>
-          <Icon name={desk.icon} />
-          {desk.title}
-        </h3>
-        <div className="desk-chips">
-          {chips.map((q) => (
-            <QuoteChip key={q.ticker} quote={q} linked={linked} />
+      <h3 className="desk-title">
+        <Icon name={desk.icon} />
+        {desk.title}
+      </h3>
+      {rows.length > 0 && (
+        <ul className="desk-quotes">
+          {rows.map((q) => (
+            <li key={q.ticker}>
+              <DeskQuote quote={q} linked={linked} />
+            </li>
           ))}
-        </div>
-      </header>
+        </ul>
+      )}
       {takeaway && (
         <p className="takeaway">
           <Rich text={takeaway} />
@@ -114,6 +122,43 @@ function DeskCard({
         </details>
       )}
     </article>
+  );
+}
+
+// 뉴스 분류별 사진 자리 그림. 분류가 없거나 모르는 값이면 신문 아이콘
+const CATEGORY_ICON: Record<string, IconName> = {
+  금리: "rates",
+  환율: "fx",
+  증시: "stocks",
+  은행: "bank",
+  부동산: "home",
+  정책: "policy",
+  기업: "company",
+  해외: "globe",
+};
+
+/** 뉴스 사진 칸. 사진이 없거나 못 불러오면 같은 자리·크기에 분류 그림을 둬서 사진 유무로 모양이 달라지지 않게 한다 */
+function NewsThumb({ image, category }: { image?: string | null; category?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (image && !failed) {
+    return (
+      <img
+        className="article-thumb"
+        src={`/api/images/${image}`}
+        alt=""
+        width={640}
+        height={336}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <span className="article-thumb thumb-placeholder" aria-hidden="true">
+      <Icon name={(category && CATEGORY_ICON[category]) || "news"} />
+      {category && <span>{category}</span>}
+    </span>
   );
 }
 
@@ -183,18 +228,7 @@ function FullBriefing({
                     <Rich text={news.summary} />
                   </p>
                 </div>
-                {news.image && (
-                  <img
-                    className="article-thumb"
-                    src={`/api/images/${news.image}`}
-                    alt=""
-                    width={640}
-                    height={336}
-                    loading="lazy"
-                    decoding="async"
-                    onError={(e) => (e.currentTarget.hidden = true)}
-                  />
-                )}
+                <NewsThumb image={news.image} category={news.category} />
                 <p className="margin-note">
                   <span className="note-label">은행원 관점</span>
                   <Rich text={news.bank_view} />

@@ -9,18 +9,24 @@ import bank from "../assets/icons/bank.svg";
 import bell from "../assets/icons/bell.svg";
 import calendar from "../assets/icons/calendar.svg";
 import chevron from "../assets/icons/chevron.svg";
+import clock from "../assets/icons/clock.svg";
+import company from "../assets/icons/company.svg";
 import external from "../assets/icons/external.svg";
 import flash from "../assets/icons/flash.svg";
 import fx from "../assets/icons/fx.svg";
+import gauge from "../assets/icons/gauge.svg";
 import globe from "../assets/icons/globe.svg";
 import heatmap from "../assets/icons/heatmap.svg";
+import home from "../assets/icons/home.svg";
 import info from "../assets/icons/info.svg";
 import install from "../assets/icons/install.svg";
 import interview from "../assets/icons/interview.svg";
 import moon from "../assets/icons/moon.svg";
 import news from "../assets/icons/news.svg";
+import policy from "../assets/icons/policy.svg";
 import quotes from "../assets/icons/quotes.svg";
 import rates from "../assets/icons/rates.svg";
+import retry from "../assets/icons/retry.svg";
 import settings from "../assets/icons/settings.svg";
 import stocks from "../assets/icons/stocks.svg";
 import summary from "../assets/icons/summary.svg";
@@ -39,18 +45,24 @@ const ICONS = {
   bell,
   calendar,
   chevron,
+  clock,
+  company,
   external,
   flash,
   fx,
+  gauge,
   globe,
   heatmap,
+  home,
   info,
   install,
   interview,
   moon,
   news,
+  policy,
   quotes,
   rates,
+  retry,
   settings,
   stocks,
   summary,

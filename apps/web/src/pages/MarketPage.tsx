@@ -6,19 +6,27 @@ import { Heatmap } from "../components/Heatmap";
 import { IssueBanner } from "../components/IssueBanner";
 import { QuoteTable, QuoteTabs } from "../components/QuoteBoard";
 import { QuoteChart } from "../components/QuoteChart";
-import { ErrorMessage, Loading } from "../components/Status";
+import { SentimentPanel } from "../components/SentimentPanel";
+import { MarketSkeleton } from "../components/Skeleton";
+import { ErrorMessage } from "../components/Status";
 import { api, useApi } from "../lib/api";
 import { editionDate } from "../lib/format";
 import { defaultTicker } from "../lib/market";
 
-/** 시장 탭: 수집한 숫자만. 묶음 탭(국내·해외·환율·금리·원자재)·흐름 그래프·전체 시세·나스닥 100 히트맵 */
+/** 시장 탭: 수집한 숫자만. 묶음 탭·흐름 그래프·시장 심리·전체 시세·나스닥 100 히트맵 */
 export function MarketPage() {
   const state = useApi(api.latestBriefing, "latest");
   const [params, setParams] = useSearchParams();
 
-  if (state.status === "loading") return <Loading />;
+  if (state.status === "loading") return <MarketSkeleton />;
   if (state.status === "error") {
-    return <ErrorMessage error={state.error} emptyText="아직 수집한 시세가 없어요." />;
+    return (
+      <ErrorMessage
+        error={state.error}
+        emptyText="아직 수집한 시세가 없어요."
+        onRetry={state.reload}
+      />
+    );
   }
   const quotes = state.data.quotes;
   const wanted = params.get("t");
@@ -51,6 +59,7 @@ export function MarketPage() {
             <p className="muted">시세가 없어요.</p>
           )}
         </section>
+        <SentimentPanel />
         <section className="panel table-panel">
           <Kicker icon="quotes" note="종목을 누르면 그래프가 바뀌어요">
             전체 시세

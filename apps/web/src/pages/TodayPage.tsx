@@ -2,7 +2,8 @@
 import { BriefingView } from "../components/BriefingView";
 import { InstallGuide } from "../components/InstallGuide";
 import { IssueBanner } from "../components/IssueBanner";
-import { ErrorMessage, Loading } from "../components/Status";
+import { BriefingSkeleton } from "../components/Skeleton";
+import { ErrorMessage } from "../components/Status";
 import { api, useApi } from "../lib/api";
 import { pushSupport } from "../lib/push";
 
@@ -13,10 +14,11 @@ export function TodayPage() {
     <>
       {pushSupport() === "needs-install" && <InstallGuide />}
       <IssueBanner />
-      {state.status === "loading" && <Loading />}
+      {state.status === "loading" && <BriefingSkeleton />}
       {state.status === "error" && (
         <ErrorMessage
           error={state.error}
+          onRetry={state.reload}
           emptyText="아직 만들어진 브리핑이 없어요. 평일 아침 7시 30분에 만나요."
         />
       )}

@@ -25,7 +25,9 @@ export const BOARDS: { key: BoardKey; label: string; icon: IconName; tickers: st
 
 const LISTED = new Set(BOARDS.flatMap((b) => b.tickers));
 
-function fallbackBoard(quote: Quote): BoardKey {
+/** BOARDS 에 없는 지표가 들어갈 묶음. 시장 심리(VIX)는 따로 패널이 있어 어느 탭에도 넣지 않는다 */
+function fallbackBoard(quote: Quote): BoardKey | null {
+  if (quote.group === "심리") return null;
   if (quote.group === "환율") return "fx";
   if (quote.group === "금리·원자재") return "rates";
   return /\.(KS|KQ)$/.test(quote.ticker) ? "kr" : "global";
@@ -40,7 +42,7 @@ export function boardQuotes(quotes: Quote[], key: BoardKey): Quote[] {
 }
 
 /** 지표가 들어갈 시세 묶음. BOARDS 에 없는 지표는 수집 그룹·티커로 정한다 */
-export function boardOf(quote: Quote): BoardKey {
+export function boardOf(quote: Quote): BoardKey | null {
   return BOARDS.find((b) => b.tickers.includes(quote.ticker))?.key ?? fallbackBoard(quote);
 }
 

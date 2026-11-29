@@ -13,6 +13,8 @@ import {
   formatPctArrow,
   shortDate,
 } from "../lib/format";
+import { PlotSkeleton } from "./Skeleton";
+import { InlineError } from "./Status";
 
 const HEIGHT = 200; // 가로축 글자 자리(PAD.bottom)까지 포함한 높이
 const PAD = { top: 14, right: 54, bottom: 24, left: 2 };
@@ -128,8 +130,12 @@ export function QuoteChart({ quote }: { quote: Quote }) {
         onKeyDown={move}
         onBlur={() => setActive(null)}
       >
-        {state.status === "loading" && <p className="chart-empty">불러오는 중…</p>}
-        {state.status === "error" && <p className="chart-empty">시세 기록을 불러오지 못했어요.</p>}
+        {state.status === "loading" && <PlotSkeleton />}
+        {state.status === "error" && (
+          <div className="chart-empty">
+            <InlineError text="시세 기록을 불러오지 못했어요." onRetry={state.reload} />
+          </div>
+        )}
         {state.status === "ready" && n < 2 && (
           <p className="chart-empty">기록이 이틀 이상 쌓이면 그래프가 보여요.</p>
         )}
