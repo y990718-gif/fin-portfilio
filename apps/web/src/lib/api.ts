@@ -47,9 +47,52 @@ export interface BriefingContent {
   top_news: NewsItem[];
   bank_issues: string[];
   term: { term: string; explanation: string };
-  interview: { question: string; answer_points: string[] };
+  /** follow_up(꼬리 질문)은 공부 탭이 생긴 뒤 브리핑부터 (지난 브리핑은 backfill 로 채움) */
+  interview: { question: string; answer_points: string[]; follow_up?: string };
   takeaways?: Takeaways;
   keywords?: string[];
+  /** 공부 탭: 필기 개념·확인 퀴즈. 생기기 전 브리핑과 AI 요약이 없는 날에는 없다 */
+  concepts?: Concept[];
+  quiz?: QuizItem[];
+}
+
+/** 은행 필기(경제·금융 상식) 테마. apps/api summarize.StudyTopic 과 같은 목록·순서 */
+export const STUDY_TOPICS = [
+  "통화정책·금리",
+  "환율·국제금융",
+  "은행·금융산업",
+  "가계부채",
+  "물가·고용",
+  "증시·자본시장",
+  "재정·경기",
+  "디지털금융",
+] as const;
+
+export type StudyTopic = (typeof STUDY_TOPICS)[number];
+
+/** 오늘 뉴스로 배우는 필기 개념. 근거 기사는 코드가 붙인 실제 링크 (번호가 틀리면 null) */
+export interface Concept {
+  topic: StudyTopic;
+  title: string;
+  explanation: string;
+  news_title: string | null;
+  source: string | null;
+  link: string | null;
+}
+
+/** 확인 퀴즈 한 문제. answer 는 choices 의 0부터 번호 */
+export interface QuizItem {
+  question: string;
+  choices: string[];
+  answer: number;
+  explanation: string;
+}
+
+/** 공부 탭 테마 노트·오답 노트용: 지난 브리핑 하루치의 공부 항목 */
+export interface StudyDay {
+  date: string;
+  concepts: Concept[];
+  quiz: QuizItem[];
 }
 
 export interface Briefing {
@@ -227,6 +270,7 @@ export const api = {
       `/api/briefings/nearest?date=${date}`,
     ),
   heatmap: () => request<MarketMap>("/api/heatmap/latest"),
+  study: (limit = 60) => request<StudyDay[]>(`/api/study?limit=${limit}`),
   sentiment: () => request<Sentiment>("/api/sentiment/latest"),
   events: (days = 60) => request<MarketEvent[]>(`/api/events/upcoming?days=${days}`),
   alerts: (limit = 20) => request<Alert[]>(`/api/alerts?limit=${limit}`),

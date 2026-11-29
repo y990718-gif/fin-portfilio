@@ -1,6 +1,6 @@
-"""지난 브리핑에 나중에 생긴 항목을 채운다: 키워드·한 줄 결론·뉴스 분류(GPT), 뉴스 대표 이미지.
+"""지난 브리핑에 나중에 생긴 항목을 채운다: 키워드·한 줄 결론·뉴스 분류(GPT), 공부 항목(GPT), 뉴스 대표 이미지.
 
-이미 채워진 항목은 건너뛰므로 여러 번 돌려도 된다. GPT 요금이 드는 것은 키워드가 없는 브리핑뿐이다.
+이미 채워진 항목은 건너뛰므로 여러 번 돌려도 된다. GPT 요금이 드는 것은 키워드나 공부 항목(필기 개념)이 없는 브리핑뿐이다.
 서버에서: sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \\
   /opt/morning-brief/apps/api/.venv/bin/morning-brief backfill --dry-run'
 """
@@ -49,6 +49,13 @@ def run_backfill(settings: Settings, db: Database, *, limit: int, dry_run: bool)
                 )
                 fields.update(extras)
                 content = {**content, **extras}
+            # 공부 탭(필기 개념·퀴즈·꼬리 질문). AI 요약이 없는 fallback 브리핑은 근거가 없어 건너뛴다
+            if client and content.get("summary") and not content.get("concepts"):
+                study = summarize.write_study(
+                    client, settings.openai_model, settings.openai_reasoning_effort, content
+                )
+                fields.update(study)
+                content = {**content, **study}
             news = content.get("top_news", [])
             if settings.images_enabled and any(not n.get("image") for n in news):
                 if dry_run:
@@ -65,6 +72,7 @@ def run_backfill(settings: Settings, db: Database, *, limit: int, dry_run: bool)
         if dry_run:
             print(
                 f"[backfill] {date_iso} (저장 안 함) 키워드={fields.get('keywords')} 결론={fields.get('takeaways')}"
+                f" 개념={[c['title'] for c in fields.get('concepts', [])]} 퀴즈={len(fields.get('quiz', []))}문제"
             )
         else:
             store.update_content(db, date_iso, fields)

@@ -1,4 +1,4 @@
-// 설정 탭: 화면 테마와 아침 알림 켜기·끄기·시험 발송.
+// 설정 화면(위쪽 막대의 설정 버튼): 화면 테마와 아침 알림 켜기·끄기·시험 발송.
 // 아이폰은 홈 화면에 추가한 앱에서만 알림을 켤 수 있어서, 그 전에는 설치 안내를 먼저 보여 준다.
 import { useEffect, useState } from "react";
 
@@ -49,7 +49,7 @@ const TEST_RESULT: Record<string, string> = {
   failed: "알림을 보내지 못했어요. 잠시 후 다시 시도해 주세요.",
 };
 
-/** 설정 탭. 알림 버튼은 처리하는 동안 막아 두고(busy), 결과는 아래 한 줄로 알린다 */
+/** 설정 화면. 알림 버튼은 처리하는 동안 막아 두고(busy), 결과는 아래 한 줄로 알린다 */
 export function SettingsPage() {
   const support = pushSupport();
   const [subscription, setSubscription] = useState<PushSubscription | null>(null);

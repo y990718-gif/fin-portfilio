@@ -79,9 +79,9 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 |---|---|
 | `apps/api/src/morning_brief/collect/market.py` | 시세 수집 (yfinance). 지표 추가는 `TICKERS`에 |
 | `apps/api/src/morning_brief/collect/news.py` | 뉴스 RSS 수집. 출처 추가는 `FEEDS`에 |
-| `apps/api/src/morning_brief/summarize.py` | GPT 요약. 말투·규칙은 `SYSTEM_PROMPT`, 항목은 `BriefingDraft`(키워드·한 줄 결론·뉴스 분류 포함) |
+| `apps/api/src/morning_brief/summarize.py` | GPT 요약. 말투·규칙은 `SYSTEM_PROMPT`, 항목은 `BriefingDraft`(키워드·한 줄 결론·뉴스 분류, 공부 탭의 필기 개념 `concepts`·확인 퀴즈 `quiz`·꼬리 질문 포함). 필기 테마는 `StudyTopic` |
 | `apps/api/src/morning_brief/images.py` | 뉴스 대표 사진을 받아 640px WebP 로 줄여 서버 컨테이너 안 Garage(`127.0.0.1:3900`)에 저장, `/api/images/` 로 내보냄 |
-| `apps/api/src/morning_brief/backfill.py` | 지난 브리핑에 나중에 생긴 항목(키워드·결론·분류·사진)을 채우는 `morning-brief backfill` |
+| `apps/api/src/morning_brief/backfill.py` | 지난 브리핑에 나중에 생긴 항목(키워드·결론·분류·공부 항목·사진)을 채우는 `morning-brief backfill` |
 | `apps/api/src/morning_brief/collect/heatmap.py` | 나스닥 100 히트맵 (Nasdaq 공식 API: 시가총액·등락률·업종) |
 | `apps/api/src/morning_brief/collect/sentiment.py` | 시장 심리: CNN 공포·탐욕 지수와 세부 지표 7개 (비공식 주소라 막히면 그 칸만 비움). VIX 는 `market.py` 의 `TICKERS` |
 | `apps/api/src/morning_brief/collect/events.py` | 일정. `FOMC_DECISION_DAYS`·`BOK_DECISION_DAYS`(공식 일정표를 옮겨 적음, 새해 일정이 나오면 이어 적기), 실적 챙길 기업은 `WATCHLIST`. 생중계·IR 주소는 `FED_LIVE_URL`·`IR_PAGES`(기업을 추가하면 IR 주소도), API 가 내보낼 때 `with_watch` 로 붙임 |
@@ -99,7 +99,8 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 | `apps/web/src/components/Skeleton.tsx` · `Status.tsx` · `Illustration.tsx` | 불러오는 동안 뼈대 화면, 응답 지연·연결 끊김 오류 화면(직접 그린 그림)과 다시 시도 |
 | `apps/web/src/components/Heatmap.tsx` · `lib/treemap.ts` | 나스닥 100 히트맵 (칸 넓이 = 시가총액, 색 = 등락률, 히트맵만 미국식 상승 초록·하락 빨강) |
 | `apps/web/src/components/Icon.tsx` · `src/assets/` | 직접 그린 SVG 아이콘(`icons/`)과 로고(`brand/mark.svg`) |
-| `apps/web/src/pages/` | 탭: AI 브리핑(`TodayPage`) · 시장 · 이슈·일정(다음 일정·긴급 이슈와 알림 기준·월 달력·일정 목록, 발표 48시간 전부터 남은 시간·생중계/IR 바로가기) · 지난 브리핑(무한 스크롤·날짜로 찾기) · 설정 |
+| `apps/web/src/pages/StudyPage.tsx` · `lib/study.ts` | 공부 탭(은행 필기·면접): 필기 개념·면접 연습·확인 퀴즈·테마 노트·오답 노트. 한 일(읽음·퀴즈 답)은 `lib/study` 가 기기(localStorage)에 저장 |
+| `apps/web/src/pages/` | 탭: AI 브리핑(`TodayPage`) · 공부 · 시장 · 이슈·일정(다음 일정·긴급 이슈와 알림 기준·월 달력·일정 목록, 발표 48시간 전부터 남은 시간·생중계/IR 바로가기) · 지난 브리핑(무한 스크롤·날짜로 찾기). 설정은 위쪽 막대의 아이콘 버튼(아래 탭은 다섯 칸까지) |
 | `apps/web/src/lib/clock.ts` | 지금 시각이 필요한 화면(남은 날짜·다음 확인 시각·실시간 여부)용 `useNow`. 렌더 중에 `Date.now()` 를 직접 부르지 않는다 |
 | `apps/web/src/lib/motion.ts` | 그래프·게이지 등장 움직임의 시작 시점(`useInView`)과 숫자 세기(`useCountUp`). 움직임 자체는 `styles.css` 맨 끝 `.reveal`·`m-*` 블록 |
 | `apps/web/src/styles.css` | 색·글꼴·간격. 맨 위 변수만 바꾸면 전체에 반영 (히트맵 색은 `--hm-*`). 화면 폭 구간별 배치는 맨 아래 `@media` |
@@ -152,6 +153,8 @@ MongoDB `morning_brief` DB 의 컬렉션 목록과 각 문서를 구분하는 �
 - **날짜도 AI가 만들지 않는다**: FOMC·금통위는 공식 일정표, 실적 발표일은 Yahoo Finance 예정일을 씁니다. GPT 는 긴급 이슈를 고르기만 합니다.
 - **링크도 AI가 만들지 않는다**: GPT는 기사 번호(`article_id`)만 고르고, 코드가 실제 링크를 붙입니다(`summarize.attach_links`).
   일정의 생중계·IR 주소도 `events.py` 에 적은 공식 주소만 씁니다. 주소를 바꾸면 브라우저로 열어 보고 확인한 날을 주석에 적습니다.
+- **공부 글도 AI 글이라고 밝힌다**: 필기 개념·퀴즈·꼬리 질문은 GPT 가 쓰므로 공부 탭 머리에 "교재로 한 번 더 확인" 안내를 둡니다.
+  교과서 원리만 쓰고 숫자는 [시세 데이터] 것만 쓰게 지시하고, 퀴즈 정답 번호가 보기 밖이면 코드가 버립니다(`summarize.clean_quiz`).
 - **시각을 아는 일정만 초를 센다**: 남은 시간은 공식 발표 시각(FOMC)이나 회사가 알린 컨퍼런스콜 시각(Yahoo)이 있을 때만 흘려 보여 줍니다.
   실적 예정일의 Yahoo 시각은 "장 마감 뒤" 같은 자리 표시 값이라 쓰지 않습니다.
 - **일부가 실패해도 브리핑은 나온다**: 시세·뉴스 출처 하나가 실패하면 건너뜁니다. GPT가 실패하면 `status: "fallback"`으로 시세와 헤드라인만 저장합니다.

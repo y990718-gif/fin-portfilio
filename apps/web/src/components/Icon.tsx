@@ -8,6 +8,7 @@ import back from "../assets/icons/back.svg";
 import bank from "../assets/icons/bank.svg";
 import bell from "../assets/icons/bell.svg";
 import calendar from "../assets/icons/calendar.svg";
+import check from "../assets/icons/check.svg";
 import chevron from "../assets/icons/chevron.svg";
 import clock from "../assets/icons/clock.svg";
 import company from "../assets/icons/company.svg";
@@ -29,6 +30,7 @@ import rates from "../assets/icons/rates.svg";
 import retry from "../assets/icons/retry.svg";
 import settings from "../assets/icons/settings.svg";
 import stocks from "../assets/icons/stocks.svg";
+import study from "../assets/icons/study.svg";
 import summary from "../assets/icons/summary.svg";
 import sun from "../assets/icons/sun.svg";
 import system from "../assets/icons/system.svg";
@@ -44,6 +46,7 @@ const ICONS = {
   bank,
   bell,
   calendar,
+  check,
   chevron,
   clock,
   company,
@@ -65,6 +68,7 @@ const ICONS = {
   retry,
   settings,
   stocks,
+  study,
   summary,
   sun,
   system,

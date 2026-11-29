@@ -128,6 +128,12 @@ def latest_sentiment(db: Database = Depends(db_dep)) -> dict:
     return sentiment
 
 
+@router.get("/study")
+def study_notes(limit: int = Query(60, ge=1, le=200), db: Database = Depends(db_dep)) -> list[dict]:
+    """공부 탭: 지난 브리핑의 필기 개념·퀴즈를 모아 테마 노트·오답 노트로 쓴다 (최신순)."""
+    return store.study_notes(db, limit)
+
+
 @router.get("/events/upcoming")
 def upcoming_events(days: int = Query(60, ge=1, le=366), db: Database = Depends(db_dep)) -> list[dict]:
     today = datetime.now(KST).date()

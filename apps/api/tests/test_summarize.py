@@ -9,14 +9,19 @@ import pytest
 from morning_brief.summarize import (
     BriefingDraft,
     BriefingExtras,
+    Concept,
     Interview,
     NewsPick,
     NewsTag,
+    QuizItem,
+    StudyConcept,
+    StudyExtras,
     Takeaways,
     Term,
     build_user_message,
     write_briefing,
     write_extras,
+    write_study,
 )
 
 TAKEAWAYS = Takeaways(stocks="증시 결론", fx="환율 결론", rates_commodities="금리 결론")
@@ -35,8 +40,21 @@ def _draft(*article_ids: int) -> BriefingDraft:
         ],
         bank_issues=["특별한 이슈 없음"],
         term=Term(term="기준금리", explanation="설명"),
-        interview=Interview(question="질문", answer_points=["포인트"]),
+        interview=Interview(question="질문", answer_points=["포인트"], follow_up="꼬리 질문"),
         keywords=["기준금리", "환율"],
+        concepts=[
+            Concept(topic="통화정책·금리", title="기준금리 전달 경로", explanation="설명", article_id=1),
+            Concept(topic="환율·국제금융", title="원화 약세", explanation="설명", article_id=99),
+        ],
+        quiz=[
+            QuizItem(question="O/X 문제", choices=["O", "X"], answer_no=2, explanation="해설"),
+            QuizItem(
+                question="정답 번호가 틀린 문제",
+                choices=["가", "나", "다", "라"],
+                answer_no=5,
+                explanation="해설",
+            ),
+        ],
     )
 
 
@@ -117,3 +135,40 @@ def test_지난_브리핑에_키워드_결론_분류를_채운다():
     assert [n.get("category") for n in result["top_news"]] == [None, "은행"]
     assert result["top_news"][1]["link"] == "https://example.com/2"
     assert "[주요 뉴스]\n1. 뉴스 1 | s1" in fake.calls[0]["input"]
+
+
+def test_필기_개념에_근거_기사를_붙이고_정답_번호가_틀린_퀴즈는_버린다(quotes, articles):
+    fake = FakeResponses(_draft(1))
+    content = write_briefing(SimpleNamespace(responses=fake), "m", None, "오늘", quotes, articles)
+
+    first, missing = content["concepts"]
+    assert first["link"] == "https://example.com/a1" and first["news_title"] == articles[0].title
+    assert "article_id" not in first
+    # 없는 기사 번호(99)는 링크 없이 개념만 남긴다
+    assert missing["title"] == "원화 약세" and missing["link"] is None
+    # 정답 번호(1부터)를 0부터로 바꾸고, 보기 밖 번호(5)인 문제는 뺀다
+    assert content["quiz"] == [
+        {"question": "O/X 문제", "choices": ["O", "X"], "answer": 1, "explanation": "해설"}
+    ]
+    assert content["interview"]["follow_up"] == "꼬리 질문"
+
+
+def test_지난_브리핑에_공부_항목과_꼬리_질문을_채운다():
+    stored = {
+        "summary": ["요약"],
+        "top_news": [{"title": "뉴스 1", "summary": "s1", "source": "연합", "link": "https://example.com/1"}],
+        "interview": {"question": "기준금리 인상은 은행에 좋은가요?", "answer_points": ["포인트"]},
+    }
+    study = StudyExtras(
+        concepts=[StudyConcept(topic="은행·금융산업", title="예대마진", explanation="설명", article_id=1)],
+        quiz=[QuizItem(question="문제", choices=["가", "나", "다", "라"], answer_no=3, explanation="해설")],
+        follow_up="꼬리 질문",
+    )
+    fake = FakeResponses(study)
+    result = write_study(SimpleNamespace(responses=fake), "m", None, stored)
+
+    assert result["concepts"][0]["link"] == "https://example.com/1"
+    assert result["quiz"][0]["answer"] == 2
+    # 원래 면접 질문·답변은 그대로 두고 꼬리 질문만 더한다
+    assert result["interview"] == {**stored["interview"], "follow_up": "꼬리 질문"}
+    assert "[면접 질문]\n기준금리 인상은 은행에 좋은가요?" in fake.calls[0]["input"]
