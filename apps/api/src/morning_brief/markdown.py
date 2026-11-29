@@ -53,8 +53,22 @@ def briefing_markdown(briefing: dict) -> str:
             "## 🎤 면접 대비 한 문장",
             f"- 질문: {interview['question']}",
             *[f"- 답변 포인트: {point}" for point in interview["answer_points"]],
+            *([f"- 꼬리 질문: {interview['follow_up']}"] if interview.get("follow_up") else []),
             "",
         ]
+        # 공부 탭 항목 (생기기 전 브리핑에는 없다)
+        if content.get("concepts"):
+            lines.append("## 📝 오늘의 필기 개념")
+            lines += [f"- **[{c['topic']}] {c['title']}**: {c['explanation']}" for c in content["concepts"]]
+            lines.append("")
+        if content.get("quiz"):
+            lines.append("## ✅ 확인 퀴즈")
+            for i, q in enumerate(content["quiz"], start=1):
+                lines += [
+                    f"{i}. {q['question']} ({' / '.join(q['choices'])})",
+                    f"   - 정답: {q['choices'][q['answer']]} · {q['explanation']}",
+                ]
+            lines.append("")
     else:
         lines += ["## ⚠️ AI 요약 없이 원자료만 정리했습니다", "", "## 📰 헤드라인"]
         lines += [f"- ({h['source']}) [{h['title']}]({h['link']})" for h in briefing.get("headlines", [])]

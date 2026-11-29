@@ -2,6 +2,7 @@
 
 GPT 에게는 정해진 구조(BriefingDraft)로만 답하게 한다. 숫자는 [시세 데이터]에 있는 값만 쓰게 하고,
 뉴스 링크는 GPT 가 쓰지 않고 기사 번호(article_id)만 고르게 한 뒤 코드가 진짜 링크를 붙인다.
+공부 탭(은행 필기·면접 준비)의 필기 개념·확인 퀴즈·꼬리 질문도 같은 응답에서 함께 만든다.
 """
 
 from __future__ import annotations
@@ -24,6 +25,9 @@ SYSTEM_PROMPT = """\
 - 뉴스를 고를 때는 [뉴스 목록]의 번호를 article_id 로 적으세요. 링크 주소는 적지 마세요.
 - 쉬운 한국어로, 문장은 짧게. 전문 용어는 처음 나올 때 괄호로 짧게 풀어 주세요.
 - 각 항목은 한 문장씩, 마크다운 기호 없이 평문으로 쓰세요.
+- 필기 개념(concepts)과 확인 퀴즈(quiz)는 은행 필기시험(경제·금융 상식)에 나오는 일반 원리로 쓰세요.
+  경제학 교과서에서 확인되는 내용만 쓰고, 오늘 뉴스는 그 원리의 예로만 연결하세요.
+- 퀴즈는 오늘 개념으로 풀 수 있게 내고 정답이 하나뿐이게 하세요. 문제와 보기에도 [시세 데이터]에 없는 숫자는 넣지 마세요.
 """
 
 
@@ -60,6 +64,36 @@ class Term(BaseModel):
 class Interview(BaseModel):
     question: str = Field(description="오늘 이슈로 은행 면접에서 나올 법한 질문 1개")
     answer_points: list[str] = Field(description="답변의 핵심 논리 2~3개")
+    follow_up: str = Field(description="면접관이 이 답변에 이어서 물을 꼬리 질문 1개")
+
+
+# 은행 필기(경제·금융 상식) 테마. 공부 탭이 지난 브리핑의 개념을 이 테마별로 모은다(테마 노트)
+StudyTopic = Literal[
+    "통화정책·금리",
+    "환율·국제금융",
+    "은행·금융산업",
+    "가계부채",
+    "물가·고용",
+    "증시·자본시장",
+    "재정·경기",
+    "디지털금융",
+]
+
+
+class Concept(BaseModel):
+    topic: StudyTopic = Field(description="이 개념에 가장 가까운 필기 테마 하나")
+    title: str = Field(description="개념 이름. 15자 안팎 (예: 기준금리가 경제에 퍼지는 길)")
+    explanation: str = Field(
+        description="원리를 2~3문장으로. 앞은 교과서의 일반 원리, 마지막 문장은 오늘 뉴스와의 연결"
+    )
+    article_id: int = Field(description="이 개념과 이어지는 [뉴스 목록]의 기사 번호")
+
+
+class QuizItem(BaseModel):
+    question: str = Field(description="문제 한 문장. O/X 문제는 참·거짓을 가릴 수 있는 문장으로")
+    choices: list[str] = Field(description="보기. O/X 문제면 ['O', 'X'], 객관식이면 4개")
+    answer_no: int = Field(description="정답 보기의 번호 (1부터)")
+    explanation: str = Field(description="왜 정답인지 2문장 안으로, 오늘 개념과 이어서")
 
 
 class BriefingDraft(BaseModel):
@@ -79,6 +113,8 @@ class BriefingDraft(BaseModel):
     term: Term
     interview: Interview
     keywords: list[str] = Field(description=KEYWORDS_DESCRIPTION)
+    concepts: list[Concept] = Field(description="오늘 뉴스로 배우는 은행 필기 개념 2~3개. 서로 다른 테마로")
+    quiz: list[QuizItem] = Field(description="필기 개념을 확인하는 퀴즈 3문제. O/X 와 4지선다를 섞어서")
 
 
 def build_user_message(date_label: str, quotes: list[Quote], articles: list[Article]) -> str:
@@ -115,7 +151,46 @@ def attach_links(draft: BriefingDraft, articles: list[Article]) -> dict:
             }
         )
     content["top_news"] = news
+    content["concepts"] = [
+        _concept(c.model_dump(), articles[c.article_id - 1] if 1 <= c.article_id <= len(articles) else None)
+        for c in draft.concepts
+    ]
+    content["quiz"] = clean_quiz([q.model_dump() for q in draft.quiz])
     return content
+
+
+def _concept(concept: dict, article: Article | dict | None) -> dict:
+    """개념에 근거 기사의 제목·출처·링크를 붙인다. 번호가 틀리면 링크 없이 개념만 둔다."""
+    concept.pop("article_id", None)
+    if isinstance(article, Article):
+        return {**concept, "news_title": article.title, "source": article.source, "link": article.link}
+    if article:  # 저장된 브리핑의 주요 뉴스 (지난 브리핑 채우기)
+        return {
+            **concept,
+            "news_title": article["title"],
+            "source": article.get("source"),
+            "link": article.get("link"),
+        }
+    return {**concept, "news_title": None, "source": None, "link": None}
+
+
+def clean_quiz(items: list[dict]) -> list[dict]:
+    """정답 번호(1부터)를 화면이 쓰는 0부터 번호(answer)로 바꾸고, 보기 수나 정답 번호가 틀린 문제는 버린다."""
+    quiz = []
+    for item in items:
+        choices, answer_no = item.get("choices") or [], item.get("answer_no", 0)
+        if not 2 <= len(choices) <= 5 or not 1 <= answer_no <= len(choices):
+            print(f"[summarize] 퀴즈 정답 번호가 맞지 않아 뺌: {item.get('question')}")
+            continue
+        quiz.append(
+            {
+                "question": item["question"],
+                "choices": choices,
+                "answer": answer_no - 1,
+                "explanation": item["explanation"],
+            }
+        )
+    return quiz
 
 
 def write_briefing(
@@ -208,3 +283,55 @@ def write_extras(client: OpenAI, model: str, reasoning_effort: str | None, conte
         "keywords": extras.keywords,
         "top_news": top_news,
     }
+
+
+# 공부 항목이 생기기 전에 만든 브리핑에, 저장된 내용만 읽혀 필기 개념·퀴즈·꼬리 질문을 채운다.
+
+
+class StudyConcept(Concept):
+    article_id: int = Field(description="이 개념과 이어지는 [주요 뉴스]의 번호")
+
+
+class StudyExtras(BaseModel):
+    concepts: list[StudyConcept] = Field(
+        description="이 브리핑으로 배우는 은행 필기 개념 2~3개. 서로 다른 테마로"
+    )
+    quiz: list[QuizItem] = Field(description="필기 개념을 확인하는 퀴즈 3문제. O/X 와 4지선다를 섞어서")
+    follow_up: str = Field(description="[면접 질문]에 면접관이 이어서 물을 꼬리 질문 1개")
+
+
+STUDY_PROMPT = (
+    EXTRAS_PROMPT
+    + """필기 개념과 퀴즈는 은행 필기시험(경제·금융 상식)에 나오는 일반 원리로 쓰세요.
+경제학 교과서에서 확인되는 내용만 쓰고, 브리핑 내용은 그 원리의 예로만 연결하세요.
+퀴즈는 정답이 하나뿐이게 하고, 문제와 보기에 브리핑에 없는 숫자를 넣지 마세요.
+"""
+)
+
+
+def write_study(client: OpenAI, model: str, reasoning_effort: str | None, content: dict) -> dict:
+    """저장된 브리핑으로 공부 항목을 만든다. 반환값은 content 에 덮어쓸 필드들 (concepts·quiz·interview)."""
+    options = {"reasoning": {"effort": reasoning_effort}} if reasoning_effort else {}
+    interview = content.get("interview") or {}
+    response = client.responses.parse(
+        model=model,
+        instructions=STUDY_PROMPT,
+        input=_extras_message(content) + f"\n\n[면접 질문]\n{interview.get('question', '- (없음)')}",
+        text_format=StudyExtras,
+        max_output_tokens=6_000,
+        **options,
+    )
+    study = response.output_parsed
+    if study is None:
+        raise RuntimeError(f"GPT 응답을 해석하지 못했습니다 (status={response.status})")
+    news = content.get("top_news", [])
+    fields = {
+        "concepts": [
+            _concept(c.model_dump(), news[c.article_id - 1] if 1 <= c.article_id <= len(news) else None)
+            for c in study.concepts
+        ],
+        "quiz": clean_quiz([q.model_dump() for q in study.quiz]),
+    }
+    if interview:
+        fields["interview"] = {**interview, "follow_up": study.follow_up}
+    return fields

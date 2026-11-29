@@ -188,6 +188,17 @@ def test_히트맵_일정_긴급이슈_API(client, db):
     upcoming = client.get("/api/events/upcoming?days=30").json()
     assert [e["key"] for e in upcoming] == ["soon"] and "reminded_for" not in upcoming[0]
 
+    # 공부 탭: 공부 항목이 있는 브리핑만 최신순으로
+    db.briefings.insert_many(
+        [
+            {"date": "2026-11-26", "content": {"concepts": [{"title": "예대마진"}], "quiz": []}},
+            {"date": "2026-11-27", "content": {"concepts": [{"title": "환율"}]}},
+            {"date": "2026-11-20", "content": {"summary": ["공부 항목 없음"]}},
+        ]
+    )
+    study = client.get("/api/study?limit=5").json()
+    assert [s["date"] for s in study] == ["2026-11-27", "2026-11-26"] and study[0]["quiz"] == []
+
     db.alerts.insert_one(
         {"headline": "긴급", "link": "https://example.com/a", "created_at": datetime.now(KST)}
     )

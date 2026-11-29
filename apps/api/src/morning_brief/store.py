@@ -96,6 +96,17 @@ def list_briefings(db: Database, limit: int, before: str | None = None) -> list[
     ]
 
 
+def study_notes(db: Database, limit: int) -> list[dict]:
+    """공부 탭의 테마 노트·오답 노트용: 공부 항목이 있는 최근 브리핑의 날짜·필기 개념·퀴즈 (최신순)."""
+    fields = {"_id": 0, "date": 1, "content.concepts": 1, "content.quiz": 1}
+    query = {"content.concepts.0": {"$exists": True}}
+    cursor = db.briefings.find(query, fields).sort("date", DESCENDING).limit(limit)
+    return [
+        {"date": doc["date"], "concepts": doc["content"]["concepts"], "quiz": doc["content"].get("quiz", [])}
+        for doc in cursor
+    ]
+
+
 def briefing_range(db: Database) -> dict:
     """쌓인 브리핑 수와 처음·마지막 날짜. 날짜 고르기의 범위로 쓴다."""
     first = db.briefings.find_one({}, {"date": 1}, sort=[("date", ASCENDING)])
