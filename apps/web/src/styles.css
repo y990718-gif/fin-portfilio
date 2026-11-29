@@ -2001,27 +2001,144 @@ button:disabled {
   text-align: left;
 }
 
-/* ── 이슈·일정 탭 ─────────────────────────── */
-.issues-grid {
+/* ── 이슈·일정 탭 ───────────────────────────
+   위: 다음 일정 · 긴급 이슈 (태블릿부터 나란히, 높이 맞춤). 아래: 월 달력 · 일정 목록 (PC 에서 나란히,
+   목록은 달력 높이에 맞춰 안에서 스크롤). 모바일은 모두 한 줄로 쌓고 달력은 이름표 대신 점 */
+.issues-top,
+.issues-cal {
   display: grid;
   gap: 16px;
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
-.alert-list,
-.event-list {
+.issues-top > .panel,
+.issues-cal > .panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 일정 종류 꼬리표: 금리 결정은 초록, 실적은 회색 */
+.kind-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+.kind-tag.is-rate {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 다음 일정: 남은 날짜를 큰 칸으로 */
+/* 칸이 옆 칸 높이에 맞춰 늘어나면 가운데로 모아 위아래 여백을 고르게 */
+.next-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  margin: auto 0;
+}
+
+.next-dday {
+  display: grid;
+  place-items: center;
+  min-width: 76px;
+  height: 76px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--surface);
+  font-family: var(--mono);
+  font-size: 1.45rem;
+  font-weight: 600;
+}
+
+.next-dday.is-soon {
+  background: var(--marker);
+  color: var(--ink);
+}
+
+.next-when {
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+}
+
+.next-main h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 2px;
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+
+.next-note {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+/* 그다음 세 건은 칸 맨 아래에 붙여 옆 칸(긴급 이슈)과 아래 줄을 맞춘다 */
+.next-after {
+  padding-top: 16px;
+}
+
+.next-after p {
+  color: var(--ink-faint);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.next-after ul {
+  display: flex;
+  gap: 8px;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.next-after li {
+  flex: 1 0 auto;
+  min-width: 112px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 0.8rem;
+}
+
+.next-after li b {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+}
+
+/* 긴급 이슈 */
+.alert-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 .alert-list li {
-  padding: 14px 0;
+  padding: 12px 0;
   border-top: 1px solid var(--hair);
 }
 
-.alert-list li:first-child,
-.event-list li:first-child {
+.alert-list li:first-child {
   padding-top: 0;
   border-top: 0;
 }
@@ -2056,23 +2173,291 @@ button:disabled {
   color: var(--up);
 }
 
-.event-list li {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  gap: 12px;
-  padding: 12px 0;
+/* 알림 기준: 이슈가 적어도 칸이 비지 않게 늘 맨 아래에 */
+.watch-rules {
+  margin-top: auto;
+  padding-top: 14px;
   border-top: 1px solid var(--hair);
 }
 
-.dday {
-  align-self: start;
+.alert-list,
+.issues-alerts .empty-note,
+.issues-alerts > .link-button {
+  margin-bottom: 14px;
+}
+
+.watch-title {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.watch-rules ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.watch-rules li {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.76rem;
+}
+
+.watch-note {
+  margin-top: 10px;
+  color: var(--ink-faint);
+  font-size: 0.74rem;
+}
+
+/* 월 달력 */
+.cal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-nav h2 {
+  min-width: 120px;
+  font-size: 1.02rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.icon-button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.icon-button.flip .icon {
+  transform: scaleX(-1);
+}
+
+/* 모바일은 종류 탭이 한 줄을 다 쓴다 (세 칸) */
+.cal-filter.board-tabs {
+  flex: 1 1 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cal-filter .num {
+  margin-left: 4px;
+  color: var(--ink-faint);
+  font-size: 0.74rem;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.cal-weekday {
   padding: 4px 0;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cal-weekday.sun,
+.cal-cell.sun .cal-day {
+  color: var(--index-red);
+}
+
+.cal-weekday.sat,
+.cal-cell.sat .cal-day {
+  color: var(--down);
+}
+
+.cal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 2px 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* 일정 없는 날은 누를 수 없지만 날짜는 흐리게 하지 않는다 */
+.cal-cell:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.cal-cell.is-past {
+  opacity: 0.45;
+}
+
+.cal-cell.has-events {
+  background: var(--surface-2);
+}
+
+.cal-cell.is-today {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.cal-cell.is-picked {
+  background: var(--notice);
+}
+
+.cal-day {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.has-events .cal-day {
+  font-weight: 700;
+}
+
+.cal-tags {
+  display: none;
+}
+
+.cal-dots {
+  display: flex;
+  gap: 2px;
+  min-height: 5px;
+}
+
+.cal-dots i,
+.cal-legend i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+
+.cal-dots i.is-rate,
+.cal-legend i.is-rate {
+  background: var(--accent);
+}
+
+.cal-legend {
+  display: flex;
+  gap: 12px;
+  margin-top: 10px;
+  color: var(--ink-faint);
+  font-size: 0.74rem;
+}
+
+.cal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cal-legend i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+}
+
+/* 다가오는 일정 목록 (달별로 묶음) */
+.event-month h3 {
+  padding: 10px 0 4px;
+  color: var(--ink-faint);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.event-month:first-child h3 {
+  padding-top: 0;
+}
+
+.event-month ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.event-month li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 0;
+  border-top: 1px solid var(--hair);
+}
+
+.ev-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+
+.ev-date b {
+  font-family: var(--mono);
+  font-size: 1.05rem;
+}
+
+.ev-date small {
+  color: var(--ink-faint);
+  font-size: 0.7rem;
+}
+
+.ev-body {
+  min-width: 0;
+}
+
+.ev-body b {
+  margin-left: 6px;
+  font-size: 0.9rem;
+}
+
+.ev-body small {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 0.74rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dday {
+  padding: 2px 7px;
   border-radius: 6px;
   background: var(--surface-2);
   font-family: var(--mono);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  text-align: center;
+  white-space: nowrap;
 }
 
 .is-soon .dday {
@@ -2080,22 +2465,13 @@ button:disabled {
   color: var(--surface);
 }
 
-.event-when {
-  color: var(--ink-faint);
-  font-size: 0.76rem;
+.event-list-panel .kicker .link-button {
+  min-height: 0;
 }
 
-.event-list h3 {
-  margin-top: 2px;
-  font-size: 0.95rem;
-  font-weight: 700;
-  line-height: 1.45;
-}
-
-.event-note {
-  margin-top: 2px;
-  color: var(--ink-faint);
-  font-size: 0.76rem;
+.event-list-panel .caption {
+  margin-top: auto;
+  padding-top: 10px;
 }
 
 .empty-note {
@@ -2296,9 +2672,9 @@ button:disabled {
     grid-column: 1 / -1;
   }
 
-  .issues-grid {
+  .issues-top {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+    align-items: stretch;
   }
 
   .tab-bar {
@@ -2438,7 +2814,34 @@ button:disabled {
   .market-grid {
     grid-template-columns: minmax(0, 1fr) 400px;
     grid-template-rows: auto 1fr;
-    align-items: start;
+    align-items: stretch;
+  }
+
+  .market-grid > .panel {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .market-grid > .panel > .caption {
+    margin-top: auto;
+    padding-top: 10px;
+  }
+
+  /* 이슈·일정: 달력 + 목록. 목록은 자기 길이로 줄 높이를 정하지 않고(contain) 달력 높이에 맞춰 안에서 스크롤 */
+  .issues-cal {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    align-items: stretch;
+  }
+
+  .event-list-panel {
+    contain: size;
+  }
+
+  .event-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .market-grid .chart-panel {
@@ -2958,4 +3361,171 @@ button:disabled {
   to {
     background-color: transparent;
   }
+}
+
+/* 이슈·일정 달력: 600px 부터는 점 대신 일정 이름표, 칸을 표처럼 선으로 나눈다 */
+@media (min-width: 600px) {
+  .cal-filter.board-tabs {
+    flex: none;
+  }
+
+  .cal-grid {
+    gap: 0;
+    border-top: 1px solid var(--hair);
+    border-left: 1px solid var(--hair);
+  }
+
+  .cal-weekday {
+    padding: 6px 8px;
+    border-right: 1px solid var(--hair);
+    border-bottom: 1px solid var(--hair);
+    background: var(--surface-2);
+    text-align: left;
+  }
+
+  .cal-cell {
+    align-items: stretch;
+    min-height: 76px;
+    padding: 5px 6px;
+    border-right: 1px solid var(--hair);
+    border-bottom: 1px solid var(--hair);
+    border-radius: 0;
+    text-align: left;
+  }
+
+  .cal-cell.has-events {
+    background: transparent;
+  }
+
+  .cal-cell.is-picked {
+    background: var(--notice);
+  }
+
+  .cal-tags {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .cal-tag {
+    overflow: hidden;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    color: var(--ink-soft);
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.6;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cal-tag.is-rate {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .cal-more {
+    color: var(--ink-faint);
+    font-size: 0.68rem;
+  }
+
+  .cal-dots {
+    display: none;
+  }
+}
+
+/* PC 달력 칸은 이름표 두 개와 +N 이 들어가게 조금 더 높게 (600px 규칙 뒤에 둬야 이긴다) */
+@media (min-width: 1024px) {
+  .cal-cell {
+    min-height: 84px;
+  }
+}
+
+/* 공포·탐욕 최근 추이: 위 절반은 탐욕(주황), 아래 절반은 공포(파랑) 옅은 바탕 */
+.fg-history {
+  margin: 14px 0 0;
+}
+
+.fg-history figcaption {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  color: var(--ink-faint);
+  font-size: 0.72rem;
+}
+
+.fg-history svg {
+  display: block;
+  width: 100%;
+  height: 72px;
+  border-radius: 6px;
+}
+
+/* PC 에서 시장 심리 칸이 옆 표 높이만큼 늘어나면: 추이 그래프가 키를 키우고 세부 지표 줄 간격이 벌어져 빈 곳을 채운다 */
+@media (min-width: 1024px) {
+  .market-grid .sentiment .mood-grid {
+    flex: 1;
+  }
+
+  .market-grid .fg {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .market-grid .fg-history {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .market-grid .fg-history svg {
+    flex: 1;
+    height: auto;
+    min-height: 72px;
+    max-height: 140px;
+  }
+
+  /* PC 표는 마우스로 고르므로 줄을 촘촘히: 표가 왼쪽(그래프 + 시장 심리)보다 지나치게 길어지지 않게 */
+  .market-grid .quote-table tbody th[scope="row"],
+  .market-grid .quote-table td {
+    padding-top: 5px;
+    padding-bottom: 5px;
+    line-height: 1.3;
+  }
+
+  .market-grid .quote-group th {
+    padding-top: 10px;
+  }
+
+  .market-grid .mood-parts {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+}
+
+.fg-zone-greed {
+  fill: color-mix(in srgb, var(--mood-4) 14%, transparent);
+}
+
+.fg-zone-fear {
+  fill: color-mix(in srgb, var(--mood-2) 16%, transparent);
+}
+
+.fg-mid {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.fg-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }

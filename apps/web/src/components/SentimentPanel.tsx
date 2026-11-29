@@ -76,6 +76,39 @@ function Gauge({ score, rating }: { score: number; rating: string | null }) {
   );
 }
 
+/** 최근 공포·탐욕 추이 (0~100). 가운데 50 줄 위는 탐욕, 아래는 공포 */
+function FgHistory({ points }: { points: Sentiment["history"] }) {
+  const n = points.length;
+  const x = (i: number) => (i / (n - 1)) * 100;
+  const y = (v: number) => 40 - (v / 100) * 40;
+  const line = points
+    .map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(2)},${y(p.score).toFixed(2)}`)
+    .join(" ");
+  const last = points[n - 1];
+  return (
+    <figure className="fg-history">
+      <figcaption>
+        <span>최근 {n}일</span>
+        <span className="num">
+          최저 {Math.round(Math.min(...points.map((p) => p.score)))} · 최고{" "}
+          {Math.round(Math.max(...points.map((p) => p.score)))}
+        </span>
+      </figcaption>
+      <svg
+        viewBox="0 0 100 40"
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={`최근 ${n}일 공포·탐욕 지수 추이, 마지막 ${Math.round(last.score)}`}
+      >
+        <rect x="0" y="0" width="100" height="20" className="fg-zone-greed" />
+        <rect x="0" y="20" width="100" height="20" className="fg-zone-fear" />
+        <line x1="0" x2="100" y1="20" y2="20" className="fg-mid" />
+        <path d={line} className="fg-line" />
+      </svg>
+    </figure>
+  );
+}
+
 function FearGreed({ data }: { data: Sentiment }) {
   const tone = (data.rating && TONE[data.rating]) || toneOf(data.score);
   const past: [string, number | null][] = [
@@ -102,6 +135,7 @@ function FearGreed({ data }: { data: Sentiment }) {
           </div>
         ))}
       </dl>
+      {data.history.length > 1 && <FgHistory points={data.history} />}
     </div>
   );
 }
