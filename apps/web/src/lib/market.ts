@@ -6,7 +6,8 @@ export type BoardKey = "kr" | "global" | "fx" | "rates";
 
 // 오늘 시세 탭 묶음 (야후 티커, 보여 줄 순서). 목록에 없는 새 지표는 수집 그룹을 따라 들어간다
 export const BOARDS: { key: BoardKey; label: string; icon: IconName; tickers: string[] }[] = [
-  { key: "kr", label: "국내", icon: "won", tickers: ["^KS11", "^KQ11"] },
+  // 국내는 지수 둘 + 관심이 가장 많이 몰리는 대표 종목 둘(삼성전자·SK하이닉스)
+  { key: "kr", label: "국내", icon: "won", tickers: ["^KS11", "^KQ11", "005930.KS", "000660.KS"] },
   {
     key: "global",
     label: "해외",
