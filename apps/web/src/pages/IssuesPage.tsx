@@ -1,5 +1,6 @@
 // 이슈·일정 탭: 다음 일정(크게) · 긴급 이슈와 알림 기준 · 월 달력 · 다가오는 일정 목록 (Claude Design '이슈·일정 다시 짜기' 시안).
 // 일정 날짜는 공식 일정표·Yahoo Finance 예정일 그대로 보여 준다. AI 는 날짜를 만들지 않고 긴급 이슈를 고르기만 한다.
+// 발표 48시간 전부터는 남은 시간을 1초마다 흘려 보여 주고, 생중계·IR 페이지는 API 가 붙인 공식 주소로만 건다.
 import { useState } from "react";
 
 import { Kicker } from "../components/BriefingView";
@@ -36,6 +37,89 @@ const WATCH_KINDS = [
 ];
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+// 남은 시간을 흘려 보여 주기 시작하는 때: 발표 48시간 전 (하루 전날 아침에도 보이게)
+const COUNTDOWN_MS = 48 * 3_600_000;
+// 중계가 시작된 뒤 이만큼은 "생중계 중"으로 둔다 (FOMC 기자회견·실적 컨퍼런스콜은 보통 1시간 안팎)
+const LIVE_MS = 90 * 60_000;
+
+type Clock = { kind: "count"; label: string; left: number } | { kind: "live"; label: string };
+
+function watchName(event: MarketEvent): string {
+  return event.kind === "earnings" ? "컨퍼런스콜" : "기자회견";
+}
+
+/**
+ * 지금 보여 줄 시계. 시각을 아는 일정(발표 at·중계 watch_at)만 해당한다.
+ * 다음 시각이 48시간 안이면 남은 시간, 중계가 시작된 뒤 90분은 생중계 중, 그 밖에는 null
+ */
+function clockOf(event: MarketEvent, now: number): Clock | null {
+  const moments = [
+    event.at && { label: event.kind === "fomc" ? "금리 발표" : "발표", at: Date.parse(event.at) },
+    event.watch_at && { label: watchName(event), at: Date.parse(event.watch_at) },
+  ].filter((m): m is { label: string; at: number } => Boolean(m));
+  const next = moments.sort((a, b) => a.at - b.at).find((m) => m.at > now);
+  if (next) {
+    return next.at - now <= COUNTDOWN_MS
+      ? { kind: "count", label: next.label, left: next.at - now }
+      : null;
+  }
+  const watch = event.watch_at ? Date.parse(event.watch_at) : null;
+  return watch !== null && now - watch < LIVE_MS ? { kind: "live", label: watchName(event) } : null;
+}
+
+/** 남은 밀리초 → "13:42:07", 하루가 넘으면 "1일 03:12:45" */
+function formatLeft(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const hms = [Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+  const days = Math.floor(total / 86_400);
+  return days ? `${days}일 ${hms}` : hms;
+}
+
+/** 발표·중계까지 남은 시간을 1초마다 바꿔 보여 준다. 부모가 1분 시계로 48시간 안의 일정만 골라 넘긴다 */
+function Countdown({ event, compact = false }: { event: MarketEvent; compact?: boolean }) {
+  const now = useNow(1000);
+  const clock = clockOf(event, now);
+  if (!clock) return null;
+  if (clock.kind === "live") {
+    return (
+      <span className="countdown is-live">
+        <i className="live-dot" aria-hidden="true" />
+        {compact ? "생중계 중" : `${clock.label} 생중계 중`}
+      </span>
+    );
+  }
+  // 1초마다 읽어 주지 않게 timer 로 두고, 이름에만 남은 시간을 담는다
+  return (
+    <span
+      className="countdown"
+      role="timer"
+      aria-label={`${clock.label}까지 ${formatLeft(clock.left)}`}
+    >
+      {!compact && <small>{clock.label}까지</small>}
+      <b>{formatLeft(clock.left)}</b>
+    </span>
+  );
+}
+
+/** 공식 생중계·IR 페이지로 가는 버튼. 중계 시작 시각을 알면 함께 적는다 */
+function WatchLink({ event }: { event: MarketEvent }) {
+  return (
+    <a className="watch-link" href={event.watch_url} target="_blank" rel="noopener noreferrer">
+      <span>
+        {event.company ? `${event.company} ${event.watch_label}` : event.watch_label}
+        {event.watch_at && (
+          <small>
+            {watchName(event)} {shortDateTime(event.watch_at)}
+          </small>
+        )}
+      </span>
+      <Icon name="external" />
+    </a>
+  );
+}
 
 function isRate(event: MarketEvent): boolean {
   return event.kind !== "earnings";
@@ -110,6 +194,7 @@ function NextEvent({ events, now }: { events: MarketEvent[]; now: number }) {
     );
   }
   const days = daysUntil(first.date, new Date(now));
+  const clock = clockOf(first, now);
   return (
     <section className="panel next-event" aria-labelledby="next-event-title">
       <Kicker icon="calendar">다음 일정</Kicker>
@@ -130,6 +215,12 @@ function NextEvent({ events, now }: { events: MarketEvent[]; now: number }) {
             {first.note && `${first.note} · `}
             {reminderText(first.date, days)}
           </p>
+          {(clock || first.watch_url) && (
+            <div className="next-watch">
+              {clock && <Countdown event={first} />}
+              {first.watch_url && <WatchLink event={first} />}
+            </div>
+          )}
         </div>
       </div>
       {rest.length > 0 && (
@@ -400,8 +491,8 @@ function EventList({
                 {list.map((event) => {
                   const { day: d, weekday } = dateParts(event.date);
                   const days = daysUntil(event.date, new Date(now));
-                  return (
-                    <li key={event.key} className={days <= 1 ? "is-soon" : undefined}>
+                  const row = (
+                    <>
                       <span className="ev-date">
                         <b>{d}</b>
                         <small>{weekday}</small>
@@ -416,7 +507,32 @@ function EventList({
                           {event.estimated && " · 날짜 미확정"}
                         </small>
                       </span>
-                      <span className="dday">{dDayLabel(days)}</span>
+                      <span className="ev-side">
+                        {clockOf(event, now) ? (
+                          <Countdown event={event} compact />
+                        ) : (
+                          <span className="dday">{dDayLabel(days)}</span>
+                        )}
+                        {event.watch_url && <Icon name="external" />}
+                      </span>
+                    </>
+                  );
+                  // 보러 갈 곳(생중계·IR)이 있으면 줄 전체가 그 페이지로 가는 링크다
+                  return (
+                    <li key={event.key} className={days <= 1 ? "is-soon" : undefined}>
+                      {event.watch_url ? (
+                        <a
+                          className="ev-row"
+                          href={event.watch_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {row}
+                          <span className="sr-only">{event.watch_label} 새 창으로 열기</span>
+                        </a>
+                      ) : (
+                        <div className="ev-row">{row}</div>
+                      )}
                     </li>
                   );
                 })}

@@ -160,6 +160,15 @@ export interface MarketEvent {
   source?: string;
   estimated?: boolean;
   company?: string;
+  ticker?: string;
+  /** 정확한 발표 시각 (UTC ISO). 공식 시각이 있는 FOMC 만 */
+  at?: string | null;
+  /** 회사가 알린 실적 컨퍼런스콜 시작 시각 (Yahoo). 알리기 전·옛 일정에는 없다 */
+  call_at?: string | null;
+  /** 보러 갈 공식 페이지(생중계·IR)와 이름, 중계 시작 시각. API 가 붙인다 */
+  watch_url?: string;
+  watch_label?: string;
+  watch_at?: string | null;
 }
 
 /** GPT 가 고른 긴급 이슈 */
