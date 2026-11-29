@@ -36,6 +36,7 @@
   --hm-up: #06705f;
   --hm-down: #c8381a;
   --track: rgb(18 24 32 / 0.07); /* 바탕에 바로 놓는 탭 묶음의 홈 */
+  --tick: rgb(255 216 74 / 0.6); /* 장중 값이 바뀔 때 잠깐 비추는 형광펜 */
   /* 뼈대 화면(스켈레톤) 막대: 바탕 위 / 흰 패널 위. a 가 막대색, b 가 지나가는 빛 */
   --sk-a: #dde2df;
   --sk-b: #e9edeb;
@@ -100,6 +101,7 @@
     --hm-up: #3cc2a6;
     --hm-down: #f2714f;
     --track: rgb(230 234 239 / 0.08);
+    --tick: rgb(255 216 74 / 0.24);
     --sk-a: #1b2128;
     --sk-b: #252c35;
     --sk-panel-a: #1f262e;
@@ -148,6 +150,7 @@
   --hm-up: #3cc2a6;
   --hm-down: #f2714f;
   --track: rgb(230 234 239 / 0.08);
+  --tick: rgb(255 216 74 / 0.24);
   --sk-a: #1b2128;
   --sk-b: #252c35;
   --sk-panel-a: #1f262e;
@@ -214,7 +217,9 @@ a {
     transition: none !important;
   }
 
-  .sk {
+  .sk,
+  .tick,
+  .live-dot {
     animation: none !important;
   }
 }
@@ -2890,5 +2895,67 @@ button:disabled {
 
   .board-tabs .sk-tab {
     width: 76px;
+  }
+}
+
+/* ── 장중 실시간 ───────────────────────────
+   카드 아래 한 줄로 지금 값이 실시간인지 알리고, 값이 바뀐 칸은 형광펜처럼 잠깐 비춘다 (크기·자리는 그대로) */
+/* 늘 한 줄. 좁은 화면에서는 뒤쪽 설명이 말줄임으로 줄어 실시간이 붙어도 높이가 그대로다 */
+.live-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 1.6em;
+  margin-top: 8px;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
+.live-note .live-dot {
+  flex: none;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+
+.live-note.is-live {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.live-note.is-live .live-dot {
+  background: var(--accent);
+  animation: live-pulse 2s ease-in-out infinite;
+}
+
+.live-note .muted-text {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+@keyframes live-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.tick {
+  animation: tick-flash 1.2s ease-out;
+}
+
+@keyframes tick-flash {
+  from {
+    background-color: var(--tick);
+  }
+  to {
+    background-color: transparent;
   }
 }

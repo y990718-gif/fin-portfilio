@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from ..config import Settings, get_settings
+from ..live import LiveHub
 from .routes import router
 from .web import mount_web
 
@@ -20,6 +21,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/api/openapi.json",
         redoc_url=None,
     )
+    # 장중 실시간 시세 중계소. 앱이 열려 있을 때만 Yahoo 에 붙는다 (live.py)
+    app.state.live = LiveHub()
     app.include_router(router)
     if settings.web_dist and (Path(settings.web_dist) / "index.html").is_file():
         mount_web(app, Path(settings.web_dist))

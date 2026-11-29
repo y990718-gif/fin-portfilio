@@ -5,10 +5,11 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from pymongo.database import Database
 
-from .. import images, push, store
+from .. import images, live, push, store
 from ..config import KST, Settings, get_settings
 from ..db import get_db
 
@@ -93,6 +94,29 @@ def latest_heatmap(db: Database = Depends(db_dep)) -> dict:
     if market_map is None:
         raise HTTPException(404, "아직 히트맵 데이터가 없습니다.")
     return market_map
+
+
+@router.get("/live")
+async def live_quotes(request: Request) -> StreamingResponse:
+    hub: live.LiveHub = request.app.state.live
+    try:
+        queue = hub.join()
+    except live.HubFull:
+        raise HTTPException(503, "실시간 시세 접속이 많아요. 잠시 뒤 다시 열어 주세요.") from None
+    # 프록시(Caddy)가 묶어 보내지 않게 캐시·버퍼를 끄라고 알린다
+    headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    return StreamingResponse(live.events(hub, queue), media_type="text/event-stream", headers=headers)
+
+
+@router.get("/live/status")
+def live_status(request: Request) -> dict:
+    hub: live.LiveHub = request.app.state.live
+    return {
+        "connected": hub.connected,
+        "clients": hub.clients,
+        "tickers": len(hub.tickers),
+        "max_clients": live.MAX_CLIENTS,
+    }
 
 
 @router.get("/sentiment/latest")
