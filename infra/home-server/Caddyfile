@@ -13,7 +13,10 @@
 # 주소 이름(Host)은 가리지 않고 받되, 컨테이너 안(127.0.0.1)에서만 듣는다. Funnel 이 붙여 오는 이름은 fin-brief.<tailnet>.ts.net
 http://:8080 {
 	bind 127.0.0.1
-	encode zstd gzip
+
+	# 압축. 장중 실시간 시세(/api/live, SSE)는 압축하면 Caddy 가 조각을 모았다가 늦게 보낼 수 있어서 뺀다
+	@compress not path /api/live
+	encode @compress zstd gzip
 
 	# 접속 로그는 journald 로 (journalctl -u caddy). Authorization, Cookie 헤더는 Caddy 가 기본으로 가림
 	log {
@@ -32,6 +35,13 @@ http://:8080 {
 	@scanner path *.php *.php5 *.php7 *.phtml *.asp *.aspx *.jsp *.cgi *.env /wp-* /wordpress* /xmlrpc* /.env* /.git* /.svn* /.hg* /.aws* /.ssh* /.docker* /.vscode* /.DS_Store /phpmyadmin* /pma* /myadmin* /cgi-bin/* /vendor/* /actuator* /server-status* /boaform* /HNAP1* /owa/* /autodiscover* /telescope* /_ignition* /solr/* /druid/* /console* /manager/html* /_vti_* /config.xml /config.json
 	handle @scanner {
 		respond 404
+	}
+
+	# 장중 실시간 시세(SSE): FastAPI 가 보내는 대로 바로 흘려보낸다 (모으지 않음)
+	handle /api/live {
+		reverse_proxy 127.0.0.1:8000 {
+			flush_interval -1
+		}
 	}
 
 	handle /api/* {
