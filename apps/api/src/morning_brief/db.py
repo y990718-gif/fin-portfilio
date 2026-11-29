@@ -10,6 +10,7 @@
 - events             일정(FOMC·금통위·실적 발표). key 로 구분하고 하루 전 알림을 보냈는지 적어 둔다.
 - alerts             GPT 가 고른 긴급 이슈. link 로 중복을 막는다.
 - watch_seen         긴급 이슈 감시가 이미 본 기사 링크. 사흘 뒤 저절로 지워진다.
+- sentiment          시장 심리(CNN 공포·탐욕 지수). (index, date) 로 구분하고 최근 추이를 함께 둔다.
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ def ensure_indexes(db: Database) -> None:
     db.market_maps.create_index([("index", ASCENDING), ("trade_date", ASCENDING)], unique=True)
     db.events.create_index([("key", ASCENDING)], unique=True)
     db.events.create_index([("date", ASCENDING)])
+    db.sentiment.create_index([("index", ASCENDING), ("date", ASCENDING)], unique=True)
     db.alerts.create_index([("link", ASCENDING)], unique=True)
     db.alerts.create_index([("created_at", DESCENDING)])
     db.watch_seen.create_index([("link", ASCENDING)], unique=True)

@@ -33,12 +33,22 @@ MARKET_MAP = {
 }
 
 
+SENTIMENT = {
+    "index": "fear_greed",
+    "date": "2026-10-26",
+    "score": 24.9,
+    "rating": "극단적 공포",
+    "history": [],
+}
+
+
 @pytest.fixture(autouse=True)
 def fake_collectors(monkeypatch, quotes, articles):
     monkeypatch.setattr(pipeline, "fetch_quotes", lambda: quotes)
     monkeypatch.setattr(pipeline, "fetch_news", lambda: articles)
-    # 히트맵·일정은 바깥 API 를 부르므로 테스트에서는 고정값
+    # 히트맵·시장 심리·일정은 바깥 API 를 부르므로 테스트에서는 고정값
     monkeypatch.setattr(pipeline, "fetch_nasdaq100", lambda: MARKET_MAP)
+    monkeypatch.setattr(pipeline, "fetch_fear_greed", lambda: SENTIMENT)
     monkeypatch.setattr(pipeline.issues, "refresh_events", lambda _db, _now: None)
 
 
@@ -101,11 +111,13 @@ def test_완성되면_등록된_기기에_알림을_보낸다(db, settings, monk
 def test_히트맵을_저장하고_실패해도_브리핑은_나온다(db, settings, monkeypatch):
     pipeline.run_once(settings, db, send_push=False, now=NOW)
     assert db.market_maps.find_one({"trade_date": "2026-10-26"})["items"][0]["symbol"] == "AAPL"
+    assert db.sentiment.find_one({"date": "2026-10-26"})["score"] == 24.9
 
     def broken():
         raise ConnectionError("nasdaq down")
 
     monkeypatch.setattr(pipeline, "fetch_nasdaq100", broken)
+    monkeypatch.setattr(pipeline, "fetch_fear_greed", broken)
     monkeypatch.setattr(pipeline.issues, "refresh_events", lambda _db, _now: broken())
     briefing = pipeline.run_once(settings, db, send_push=False, now=NOW)
     assert briefing["date"] == "2026-10-27"

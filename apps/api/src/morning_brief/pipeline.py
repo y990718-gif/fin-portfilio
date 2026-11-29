@@ -14,6 +14,7 @@ from . import images, issues, notion, push, store, summarize
 from .collect.heatmap import fetch_nasdaq100
 from .collect.market import fetch_quotes
 from .collect.news import fetch_news
+from .collect.sentiment import fetch_fear_greed
 from .config import KST, Settings
 from .markdown import briefing_markdown
 
@@ -23,13 +24,19 @@ FALLBACK_HEADLINES = 20
 
 
 def _refresh_extras(db: Database, now: datetime) -> None:
-    """히트맵과 일정. 실패해도 브리핑은 계속 만든다."""
+    """히트맵·시장 심리·일정. 실패해도 브리핑은 계속 만든다."""
     try:
         market_map = fetch_nasdaq100()
         if market_map:
             store.save_market_map(db, market_map, now)
     except Exception as e:
         print(f"[pipeline] 히트맵 건너뜀: {e}")
+    try:
+        sentiment = fetch_fear_greed()
+        if sentiment:
+            store.save_sentiment(db, sentiment, now)
+    except Exception as e:
+        print(f"[pipeline] 시장 심리 건너뜀: {e}")
     try:
         issues.refresh_events(db, now)
     except Exception as e:

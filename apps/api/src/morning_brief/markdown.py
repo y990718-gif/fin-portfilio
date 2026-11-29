@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-GROUPS = ("증시", "환율", "금리·원자재")
+GROUPS = ("증시", "환율", "금리·원자재", "심리")
 
 
 def quote_line(q: dict) -> str:

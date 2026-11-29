@@ -4,7 +4,7 @@ morning-brief run [--no-push] [--no-notion]   브리핑을 지금 한 번 만든
 morning-brief worker                          매일 아침 자동 생성 (서버에서 상주)
 morning-brief vapid-keys                      알림용 VAPID 키를 새로 만든다 (처음 한 번)
 morning-brief backfill [--limit N] [--dry-run]  지난 브리핑에 키워드·한 줄 결론·뉴스 분류·이미지를 채운다
-morning-brief refresh                         히트맵(나스닥 100)과 일정을 지금 새로 받는다 (GPT·알림 없음)
+morning-brief refresh                         히트맵(나스닥 100)·시장 심리·일정을 지금 새로 받는다 (GPT·알림 없음)
 morning-brief watch [--no-push]               긴급 이슈 감시를 한 번 돌린다 (처음엔 기사만 본 것으로 적음)
 morning-brief remind                          내일 일정 알림을 한 번 보낸다
 morning-brief history [--days N] [--ticker T]  지표별 지난 종가를 채운다 (새 지표 추이 그래프용, 있는 날은 그대로)
@@ -28,7 +28,7 @@ def main() -> int:
     backfill = sub.add_parser("backfill", help="지난 브리핑에 새 항목·이미지 채우기")
     backfill.add_argument("--limit", type=int, default=60, help="최근 몇 개 브리핑까지 (기본 60)")
     backfill.add_argument("--dry-run", action="store_true", help="결과만 보여 주고 저장하지 않음")
-    sub.add_parser("refresh", help="히트맵·일정 새로 받기")
+    sub.add_parser("refresh", help="히트맵·시장 심리·일정 새로 받기")
     watch = sub.add_parser("watch", help="긴급 이슈 감시 한 번")
     watch.add_argument("--no-push", action="store_true", help="알림을 보내지 않음")
     sub.add_parser("remind", help="내일 일정 알림 한 번")
@@ -42,6 +42,7 @@ def main() -> int:
 
         from . import issues, store
         from .collect.heatmap import fetch_nasdaq100
+        from .collect.sentiment import fetch_fear_greed
         from .config import KST, get_settings
         from .db import get_db
 
@@ -50,6 +51,9 @@ def main() -> int:
             market_map = fetch_nasdaq100()
             if market_map:
                 store.save_market_map(db, market_map, now)
+            sentiment = fetch_fear_greed()
+            if sentiment:
+                store.save_sentiment(db, sentiment, now)
             issues.refresh_events(db, now)
             return 0 if market_map else 1
         if args.command == "watch":

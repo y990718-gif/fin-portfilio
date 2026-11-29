@@ -1,4 +1,4 @@
-"""증시·대표 종목·환율·금리·원자재 시세 수집 (Yahoo Finance, yfinance)."""
+"""증시·대표 종목·환율·금리·원자재·변동성(VIX) 시세 수집 (Yahoo Finance, yfinance)."""
 
 from __future__ import annotations
 
@@ -26,6 +26,8 @@ TICKERS = [
     ("금리·원자재", "미 국채 10년(%)", "^TNX", 3),
     ("금리·원자재", "WTI 유가($)", "CL=F", 2),
     ("금리·원자재", "금($/oz)", "GC=F", 1),
+    # 시장 심리: S&P 500 옵션으로 잰 앞으로 30일 변동성 기대치. 공포·탐욕 지수는 collect/sentiment.py
+    ("심리", "VIX", "^VIX", 2),
 ]
 
 

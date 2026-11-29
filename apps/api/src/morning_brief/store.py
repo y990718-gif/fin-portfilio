@@ -185,6 +185,20 @@ def latest_market_map(db: Database, index: str = "NDX") -> dict | None:
     return db.market_maps.find_one({"index": index}, {"_id": 0}, sort=[("trade_date", DESCENDING)])
 
 
+def save_sentiment(db: Database, sentiment: dict, now: datetime) -> None:
+    """시장 심리를 (index, date) 기준으로 통째로 덮어쓴다. 같은 날 다시 받아도 한 건이다."""
+    db.sentiment.replace_one(
+        {"index": sentiment["index"], "date": sentiment["date"]},
+        {**sentiment, "collected_at": now},
+        upsert=True,
+    )
+
+
+def latest_sentiment(db: Database, index: str = "fear_greed") -> dict | None:
+    """가장 최근 날짜의 시장 심리."""
+    return db.sentiment.find_one({"index": index}, {"_id": 0, "collected_at": 0}, sort=[("date", DESCENDING)])
+
+
 def upsert_events(db: Database, events: list[dict], now: datetime) -> None:
     """같은 key 는 덮어쓴다. 이미 보낸 하루 전 알림 기록(reminded_for)은 남긴다."""
     for event in events:
