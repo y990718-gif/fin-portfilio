@@ -32,6 +32,20 @@ def save_quotes(db: Database, quotes: list[Quote], now: datetime) -> None:
         )
 
 
+def insert_missing_quotes(db: Database, quotes: list[Quote], now: datetime) -> int:
+    """없는 (ticker, trade_date) 만 넣고 넣은 개수를 돌려준다. 아침에 수집해 둔 값은 덮어쓰지 않는다."""
+    added = 0
+    for q in quotes:
+        doc = q.to_doc()
+        result = db.quotes.update_one(
+            {"ticker": doc["ticker"], "trade_date": doc["trade_date"]},
+            {"$setOnInsert": {**doc, "collected_at": now}},
+            upsert=True,
+        )
+        added += result.upserted_id is not None
+    return added
+
+
 def save_articles(db: Database, date_iso: str, articles: list[Article], now: datetime) -> None:
     """처음 보는 기사만 넣는다. 링크 없는 기사는 중복을 가릴 수 없어 건너뛴다."""
     for a in articles:

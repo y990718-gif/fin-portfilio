@@ -7,6 +7,7 @@ morning-brief backfill [--limit N] [--dry-run]  지난 브리핑에 키워드·�
 morning-brief refresh                         히트맵(나스닥 100)과 일정을 지금 새로 받는다 (GPT·알림 없음)
 morning-brief watch [--no-push]               긴급 이슈 감시를 한 번 돌린다 (처음엔 기사만 본 것으로 적음)
 morning-brief remind                          내일 일정 알림을 한 번 보낸다
+morning-brief history [--days N] [--ticker T]  지표별 지난 종가를 채운다 (새 지표 추이 그래프용, 있는 날은 그대로)
 """
 
 from __future__ import annotations
@@ -31,6 +32,9 @@ def main() -> int:
     watch = sub.add_parser("watch", help="긴급 이슈 감시 한 번")
     watch.add_argument("--no-push", action="store_true", help="알림을 보내지 않음")
     sub.add_parser("remind", help="내일 일정 알림 한 번")
+    history = sub.add_parser("history", help="지표별 지난 종가 채우기")
+    history.add_argument("--days", type=int, default=40, help="최근 몇 거래일까지 (기본 40)")
+    history.add_argument("--ticker", action="append", help="이 지표만 (여러 번 쓸 수 있음, 없으면 전부)")
     args = parser.parse_args()
 
     if args.command in ("refresh", "watch", "remind"):
@@ -54,6 +58,19 @@ def main() -> int:
             return 0
         issues.remind_tomorrow(settings, db, now)
         return 0
+
+    if args.command == "history":
+        from datetime import datetime
+
+        from . import store
+        from .collect.market import fetch_history
+        from .config import KST
+        from .db import get_db
+
+        quotes = fetch_history(args.days, args.ticker)
+        added = store.insert_missing_quotes(get_db(), quotes, datetime.now(KST))
+        print(f"[history] 받은 종가 {len(quotes)}건 중 새로 넣은 것 {added}건")
+        return 0 if quotes else 1
 
     if args.command == "run":
         from .config import get_settings
