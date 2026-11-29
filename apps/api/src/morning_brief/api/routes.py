@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from pymongo.database import Database
 
 from .. import images, live, push, store
+from ..collect import events
 from ..config import KST, Settings, get_settings
 from ..db import get_db
 
@@ -130,7 +131,9 @@ def latest_sentiment(db: Database = Depends(db_dep)) -> dict:
 @router.get("/events/upcoming")
 def upcoming_events(days: int = Query(60, ge=1, le=366), db: Database = Depends(db_dep)) -> list[dict]:
     today = datetime.now(KST).date()
-    return store.upcoming_events(db, today.isoformat(), (today + timedelta(days=days)).isoformat())
+    found = store.upcoming_events(db, today.isoformat(), (today + timedelta(days=days)).isoformat())
+    # 생중계·IR 주소는 코드에 적은 공식 주소라 저장하지 않고 내보낼 때 붙인다 (주소를 고치면 바로 반영)
+    return [events.with_watch(event) for event in found]
 
 
 @router.get("/alerts")

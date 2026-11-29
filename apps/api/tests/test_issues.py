@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -45,6 +45,50 @@ def test_실적_예정일은_다가오는_첫날만_쓰고_범위면_추정으�
         and not found["earnings:005930.KS"]["estimated"]
     )
     assert found["earnings:NVDA"]["date"] == "2027-02-24" and found["earnings:NVDA"]["estimated"]
+
+
+def test_컨퍼런스콜_시각은_예정일과_가까울_때만_쓴다(monkeypatch):
+    calendars = {
+        "MSFT": {"Earnings Date": [date(2027, 1, 27)]},
+        "AAPL": {"Earnings Date": [date(2027, 1, 28)]},
+    }
+    # MSFT 는 이번 분기 시각(현지 1월 27일 오후 5시 30분), AAPL 은 지난 분기 값이 남아 있는 경우
+    infos = {
+        "MSFT": {"earningsCallTimestampStart": int(datetime(2027, 1, 27, 22, 30, tzinfo=UTC).timestamp())},
+        "AAPL": {"earningsCallTimestampStart": int(datetime(2026, 10, 30, 21, 0, tzinfo=UTC).timestamp())},
+    }
+    monkeypatch.setattr(
+        events.yf, "Ticker", lambda s: SimpleNamespace(calendar=calendars.get(s, {}), info=infos.get(s, {}))
+    )
+    found = {e["key"]: e for e in events.earnings_events(date(2026, 12, 8))}
+
+    assert found["earnings:MSFT"]["call_at"] == datetime(2027, 1, 28, 7, 30, tzinfo=KST)
+    assert found["earnings:AAPL"]["call_at"] is None
+
+
+def test_생중계_주소는_공식_주소만_붙이고_FOMC_기자회견은_30분_뒤다(monkeypatch):
+    fomc = next(e for e in events.central_bank_events() if e["key"] == "fomc:2026-12-09")
+    watched = events.with_watch(fomc)
+    assert watched["watch_url"] == events.FED_LIVE_URL
+    assert watched["watch_at"] == datetime(2026, 12, 10, 4, 30, tzinfo=KST)
+
+    monkeypatch.setattr(
+        events, "IR_PAGES", {"MSFT": "https://www.microsoft.com/en-us/investor/events/default"}
+    )
+    call = datetime(2027, 1, 28, 7, 30, tzinfo=KST)
+    msft = events.with_watch({"kind": "earnings", "ticker": "MSFT", "call_at": call})
+    assert msft["watch_url"].startswith("https://www.microsoft.com/") and msft["watch_at"] == call
+    # 주소를 적어 두지 않은 기업은 그대로 둔다
+    assert "watch_url" not in events.with_watch({"kind": "earnings", "ticker": "NVDA"})
+
+    bok = events.with_watch({"kind": "bok", "date": "2026-11-26"})
+    assert bok["watch_url"] == events.BOK_LIVE_URL
+    assert bok["watch_at"] == datetime(2026, 11, 26, 11, 10, tzinfo=KST)
+
+
+def test_관심_기업은_모두_공식_IR_주소가_있다():
+    assert {ticker for ticker, _name in events.WATCHLIST} == set(events.IR_PAGES)
+    assert all(url.startswith("https://") for url in events.IR_PAGES.values())
 
 
 @pytest.fixture
