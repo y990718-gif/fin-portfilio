@@ -7,8 +7,8 @@
 
 | 컨테이너 안에서 도는 것 | 하는 일 |
 |---|---|
-| `caddy` (systemd) | 앞단. `127.0.0.1:8080`. 화면(dist)은 직접 내보내고 `/api/*` 만 FastAPI 로. 압축(zstd·gzip)·보안 헤더·털기 주소 404·접속 로그. 설정은 레포 `infra/home-server/Caddyfile` |
-| `morning-brief-api` (systemd) | FastAPI. `127.0.0.1:8000` 에서 `/api/*` (Caddy 없이 띄울 때를 위해 화면 서빙도 남겨 둠) |
+| `caddy` (systemd) | 앞단. `127.0.0.1:8080`. 화면(dist)은 직접 내보내고 `/api/*` 만 FastAPI 로. 압축(zstd·gzip, 장중 실시간 `/api/live` 는 빼고 바로 흘려보냄)·보안 헤더·털기 주소 404·접속 로그. 설정은 레포 `infra/home-server/Caddyfile` |
+| `morning-brief-api` (systemd) | FastAPI. `127.0.0.1:8000` 에서 `/api/*` (Caddy 없이 띄울 때를 위해 화면 서빙도 남겨 둠). 장중 실시간은 앱이 열려 있을 때만 Yahoo 스트림 하나에 붙어 `/api/live`(SSE)로 나눔. 상태: `/api/live/status` |
 | `morning-brief-worker` (systemd) | `BRIEF_CRON`(기본 평일 07:30) 브리핑 · `REMIND_CRON`(기본 매일 08:00) 내일 일정 알림 · `WATCH_CRON`(기본 07~23시 매시 5분) 긴급 이슈 감시. 모두 KST |
 | `garage` (systemd) | 뉴스 대표 사진 저장소(S3 호환). 컨테이너 안 `127.0.0.1:3900` 에만 열림 |
 | GitHub Actions 러너 (`github-runner` 사용자, 라벨 `fin-brief`) | `main` 에 머지되면 `deploy.sh` 실행. **아직 등록 전**이라 그동안은 가원이 수동 배포 (아래 "평소 운영") |

@@ -87,12 +87,14 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 | `apps/api/src/morning_brief/collect/events.py` | 일정. `FOMC_DECISION_DAYS`·`BOK_DECISION_DAYS`(공식 일정표를 옮겨 적음, 새해 일정이 나오면 이어 적기), 실적 챙길 기업은 `WATCHLIST` |
 | `apps/api/src/morning_brief/issues.py` | 내일 일정 알림(`remind_tomorrow`)과 긴급 이슈 감시(`run_watch`, 고르는 기준은 `WATCH_PROMPT`) |
 | `apps/api/src/morning_brief/pipeline.py` | 한 번 실행: 수집(시세·뉴스·히트맵·일정) → 요약 → DB 저장 → 알림(·Notion) |
+| `apps/api/src/morning_brief/live.py` | 장중 실시간 시세: Yahoo 스트림 하나를 받아 `/api/live`(SSE)로 나눠 줌. 앱이 열려 있을 때만 연결, 동시 접속 상한 `MAX_CLIENTS` |
 | `apps/api/src/morning_brief/store.py` · `db.py` | MongoDB 읽기·쓰기, 컬렉션과 인덱스 |
 | `apps/api/src/morning_brief/api/routes.py` | 앱이 부르는 API (`/api/...`) |
 | `apps/api/src/morning_brief/push.py` · `worker.py` | 아이폰 알림 발송, 예약 실행(브리핑·일정 알림·긴급 이슈 감시) |
 | `apps/api/src/morning_brief/notion.py` | (선택) Notion 게시. `NOTION_*` 값이 있을 때만 |
 | `apps/web/src/components/BriefingView.tsx` | AI 브리핑 화면. 오늘 시세 → 한눈에 → 분야별 한 줄(결론 + 관련 시세, 근거는 접기) → 뉴스, 넓은 화면은 오른쪽에 공부 카드 단 |
 | `apps/web/src/components/QuoteBoard.tsx` · `lib/market.ts` | 오늘 시세(국내·해외·환율·금리·원자재 탭 + 값·등락폭·등락률 카드)와 전체 시세 표. 탭에 넣을 지표는 `BOARDS`에 |
+| `apps/web/src/lib/live.ts` | 실시간 연결(EventSource) 하나를 화면 부품이 나눠 쓰고, 화면이 숨겨지면 닫음. `withLive` 가 아침 값 위에 장중 값을 덮음 |
 | `apps/web/src/components/SentimentPanel.tsx` | 시장 탭의 시장 심리 패널 (공포·탐욕 반원 게이지 · VIX · 세부 지표). 공포 파랑 · 탐욕 주황 (`--mood-*`) |
 | `apps/web/src/components/Skeleton.tsx` · `Status.tsx` · `Illustration.tsx` | 불러오는 동안 뼈대 화면, 응답 지연·연결 끊김 오류 화면(직접 그린 그림)과 다시 시도 |
 | `apps/web/src/components/Heatmap.tsx` · `lib/treemap.ts` | 나스닥 100 히트맵 (칸 넓이 = 시가총액, 색 = 등락률, 히트맵만 미국식 상승 초록·하락 빨강) |
@@ -158,6 +160,8 @@ MongoDB `morning_brief` DB 의 컬렉션 목록과 각 문서를 구분하는 �
 - **불러오는 중은 뼈대 화면, 실패는 다시 시도**: "불러오는 중…" 글자 대신 `Skeleton.tsx` 의 뼈대를 실제 화면과 같은 틀로 그립니다.
   요청은 15초(`REQUEST_TIMEOUT_MS`)가 지나면 응답 지연으로 끊고, 화면 전체가 실패하면 `ErrorMessage`(그림 + 다시 시도),
   그래프처럼 한 칸만 실패하면 `InlineError` 를 씁니다. `useApi` 의 `reload` 로 다시 부르고, 인터넷이 다시 연결되면 저절로 다시 부릅니다.
+- **실시간 값은 카드·표에만**: 장중 실시간은 오늘 시세 카드와 전체 시세 표 숫자만 바꿉니다. AI 글·분야 카드·그래프는 아침 값 그대로 두고
+  카드 아래 한 줄(`LiveNote`)로 지금 값이 실시간인지 아침 수집값인지 늘 알립니다. 지난 브리핑 화면에는 실시간을 붙이지 않습니다.
 - **같은 종류의 카드는 같은 모양**: 사진이 없는 뉴스도 같은 자리에 분류 그림을 두고, 분야 카드는 시세 두 줄로 맞춥니다.
 
 ### 주석
