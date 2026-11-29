@@ -1,4 +1,4 @@
-// 시세 화면 부품: 오늘 시세 묶음 탭(QuoteTabs), 전체 등락률 막대표(QuoteTable), 시장 탭 본문(MarketBoard).
+// 시세 화면 부품: 오늘 시세 묶음 탭(QuoteTabs), 장중 실시간 안내(LiveNote), 전체 등락률 막대표(QuoteTable), 시장 탭 본문(MarketBoard).
 // 숫자는 GPT 가 아니라 수집값 그대로 그린다. 등락 색은 한국식(상승 빨강·하락 파랑)이다.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import type { Quote, QuoteGroup } from "../lib/api";
 import { niceLimit } from "../lib/chart";
 import { direction, formatChange, formatNumber, formatPct } from "../lib/format";
+import { latestLiveTime, useLiveQuotes, withLive, type LiveState } from "../lib/live";
 import { BOARDS, boardOf, boardQuotes, type BoardKey } from "../lib/market";
 import { Icon } from "./Icon";
 import { QuoteChart, Sparkline } from "./QuoteChart";
@@ -34,7 +35,13 @@ function QuoteCard({ quote }: { quote: Quote }) {
   return (
     <>
       <span className="board-name">{quote.name}</span>
-      <span className="board-price">{formatNumber(quote.price, quote.digits)}</span>
+      {/* 장중 값이 바뀌면 key 가 바뀌어 새로 그려지며 잠깐 형광펜처럼 빛난다 (자리는 그대로) */}
+      <span
+        key={quote.live ? quote.price : "base"}
+        className={quote.live ? "board-price tick" : "board-price"}
+      >
+        {formatNumber(quote.price, quote.digits)}
+      </span>
       <span className={`board-change ${direction(quote.change)}`}>
         {formatChange(quote)} {formatPct(quote)}
       </span>
@@ -138,6 +145,52 @@ export function QuoteTabs({
   );
 }
 
+/** 실시간 시각을 한국 시간 시:분:초로 */
+function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString("ko-KR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Seoul",
+  });
+}
+
+/**
+ * 카드 아래 한 줄: 장중 값이 들어오면 "장중 실시간 · 시각", 아니면 아침 수집값이라고 알린다.
+ * 늘 한 줄을 차지해서 실시간이 붙었다 떨어져도 아래가 밀리지 않는다
+ */
+export function LiveNote({ quotes, live }: { quotes: Quote[]; live: LiveState }) {
+  const at = latestLiveTime(quotes);
+  if (at) {
+    return (
+      <p className="live-note is-live">
+        <span className="live-dot" aria-hidden="true" />
+        장중 실시간 · {clock(at)} 기준
+        <span className="muted-text">· Yahoo, 지연될 수 있어요</span>
+      </p>
+    );
+  }
+  return (
+    <p className="live-note">
+      <span className="live-dot" aria-hidden="true" />
+      {live.connected ? "아침 수집값 · 장이 열리면 실시간으로 바뀌어요" : "아침 수집값"}
+    </p>
+  );
+}
+
+/** AI 브리핑 탭의 오늘 시세: 아침 값 위에 장중 실시간 값을 덮어 보여 준다 */
+export function LiveQuoteTabs({ quotes, since }: { quotes: Quote[]; since: string }) {
+  const live = useLiveQuotes();
+  const shown = withLive(quotes, live.quotes, since);
+  return (
+    <>
+      <QuoteTabs quotes={shown} />
+      <LiveNote quotes={shown} live={live} />
+    </>
+  );
+}
+
 /** 0 을 가운데 둔 등락률 막대. 오른쪽 빨강은 상승, 왼쪽 파랑은 하락 */
 function PctBar({ pct, limit }: { pct: number; limit: number }) {
   const dir = direction(pct);
@@ -198,7 +251,7 @@ export function QuoteTable({ quotes, selected, onSelect }: { quotes: Quote[] } &
                       {q.name}
                     </button>
                   </th>
-                  <td>
+                  <td key={q.live ? q.price : "base"} className={q.live ? "tick" : undefined}>
                     {formatNumber(q.price, q.digits)}
                     <span className={`sub ${dir}`}>{formatChange(q)}</span>
                   </td>

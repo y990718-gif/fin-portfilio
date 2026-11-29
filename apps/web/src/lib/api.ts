@@ -13,7 +13,12 @@ export interface Quote {
   change_pct: number;
   trade_date: string;
   digits: number;
+  /** 장중 실시간 값을 덮어쓴 경우에만 (lib/live.ts). 받은 시각과 장 구분 */
+  live?: { time: string; session: LiveSession };
 }
+
+/** Yahoo 장 구분: 장 전 · 정규장 · 장 마감 후 · 시간 외 */
+export type LiveSession = "pre" | "regular" | "post" | "extended" | null;
 
 export interface NewsItem {
   title: string;
