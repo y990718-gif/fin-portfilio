@@ -1,9 +1,11 @@
 // 시세 추이 그래프: 지표 카드 안 작은 추이선(Sparkline)과 시장 탭의 큰 그래프(QuoteChart).
 // 기록은 /api/quotes/{ticker}/history 에서 받고, 지난 브리핑을 볼 때는 그날까지만 그린다.
+// 화면에 들어오면 선이 왼쪽부터 그려지고 마지막 점이 뜬다 (움직임은 styles.css 의 .reveal 블록).
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { api, useApi, type Quote } from "../lib/api";
 import { niceTicks, useWidth } from "../lib/chart";
+import { useInView } from "../lib/motion";
 import {
   axisDate,
   direction,
@@ -28,6 +30,7 @@ function upTo(history: Quote[], quote: Quote): Quote[] {
 export function Sparkline({ quote }: { quote: Quote }) {
   const state = useApi(() => api.quoteHistory(quote.ticker), quote.ticker);
   const [ref, width] = useWidth<HTMLSpanElement>();
+  const shown = useInView(ref);
   const points = state.status === "ready" ? upTo(state.data, quote).slice(-20) : [];
   const h = 28;
   let line = "";
@@ -44,11 +47,17 @@ export function Sparkline({ quote }: { quote: Quote }) {
     end = xy[xy.length - 1];
   }
   return (
-    <span ref={ref} className="spark" aria-hidden="true">
+    <span ref={ref} className={`spark reveal${shown ? " is-in" : ""}`} aria-hidden="true">
       {line && (
         <svg width={width} height={h}>
-          <path d={line} className="spark-line" />
-          <circle cx={end.x} cy={end.y} r={3} className={`spark-dot ${direction(quote.change)}`} />
+          {/* pathLength=1: 선 길이와 상관없이 0→1 로 그려 나간다 */}
+          <path d={line} pathLength={1} className="spark-line m-draw" />
+          <circle
+            cx={end.x}
+            cy={end.y}
+            r={3}
+            className={`spark-dot m-pop ${direction(quote.change)}`}
+          />
         </svg>
       )}
     </span>
@@ -59,6 +68,7 @@ export function Sparkline({ quote }: { quote: Quote }) {
 export function QuoteChart({ quote }: { quote: Quote }) {
   const state = useApi(() => api.quoteHistory(quote.ticker), quote.ticker);
   const [ref, width] = useWidth<HTMLDivElement>();
+  const shown = useInView(ref);
   const [active, setActive] = useState<number | null>(null);
   const points = state.status === "ready" ? upTo(state.data, quote) : [];
   const n = points.length;
@@ -119,7 +129,7 @@ export function QuoteChart({ quote }: { quote: Quote }) {
 
       <div
         ref={ref}
-        className="chart-plot"
+        className={`chart-plot reveal${shown ? " is-in" : ""}`}
         tabIndex={n > 1 ? 0 : undefined}
         role="group"
         aria-label={
@@ -140,7 +150,9 @@ export function QuoteChart({ quote }: { quote: Quote }) {
           <p className="chart-empty">기록이 이틀 이상 쌓이면 그래프가 보여요.</p>
         )}
         {width > 0 && n > 1 && (
+          // 지표를 바꾸면 새 svg 로 다시 그려 등장 움직임도 다시 돈다
           <svg
+            key={quote.ticker}
             width={width}
             height={HEIGHT}
             onPointerDown={pick}
@@ -161,27 +173,31 @@ export function QuoteChart({ quote }: { quote: Quote }) {
             <text className="axis" x={x(n - 1)} y={HEIGHT - 6} textAnchor="end">
               {axisDate(points[n - 1].trade_date)}
             </text>
-            <path className="chart-area" d={area} />
-            <path className="chart-line" d={line.join(" ")} />
-            {point ? (
-              <>
-                <line
-                  className="crosshair"
-                  x1={x(active!)}
-                  x2={x(active!)}
-                  y1={PAD.top}
-                  y2={PAD.top + plotH}
-                />
-                <circle className="chart-dot" cx={x(active!)} cy={y(point.price)} r={4} />
-              </>
-            ) : (
-              <circle
-                className={`chart-dot ${direction(quote.change)}`}
-                cx={x(n - 1)}
-                cy={y(quote.price)}
-                r={4}
+            <path className="chart-area m-rise" d={area} />
+            <path className="chart-line m-draw" pathLength={1} d={line.join(" ")} />
+            {point && (
+              <line
+                className="crosshair"
+                x1={x(active!)}
+                x2={x(active!)}
+                y1={PAD.top}
+                y2={PAD.top + plotH}
               />
             )}
+            {/* 마지막 점은 늘 둔다. 누르는 동안 빼면 다시 나타날 때 등장 움직임이 또 돈다 */}
+            <circle
+              className={`chart-halo m-halo ${direction(quote.change)}`}
+              cx={x(n - 1)}
+              cy={y(quote.price)}
+              r={4}
+            />
+            <circle
+              className={`chart-dot m-pop ${direction(quote.change)}`}
+              cx={x(n - 1)}
+              cy={y(quote.price)}
+              r={4}
+            />
+            {point && <circle className="chart-dot" cx={x(active!)} cy={y(point.price)} r={4} />}
           </svg>
         )}
         {point && (

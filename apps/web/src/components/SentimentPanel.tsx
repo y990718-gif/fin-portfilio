@@ -1,7 +1,11 @@
 // 시장 심리 패널(시장 탭): CNN 공포·탐욕 지수 반원 게이지와 세부 지표 7개, VIX 변동성 지수 값·추이.
 // 숫자는 수집값 그대로다. 공포는 파랑·탐욕은 주황으로 칠해 시세 등락(빨강·파랑)과 헷갈리지 않게 한다.
+// 화면에 들어오면 구간이 왼쪽부터 칠해지고 바늘이 0 에서 점수까지 돌며 숫자가 함께 올라간다.
+import { useRef, type CSSProperties } from "react";
+
 import { api, ApiError, useApi, type Quote, type Sentiment } from "../lib/api";
 import { direction, formatChange, formatNumber, formatPct, shortDate } from "../lib/format";
+import { useCountUp, useInView } from "../lib/motion";
 import { Icon } from "./Icon";
 import { Sparkline } from "./QuoteChart";
 import { Bone } from "./Skeleton";
@@ -49,7 +53,8 @@ function arc(from: number, to: number): string {
 /** 반원 게이지: 다섯 구간 중 지금 구간만 진하게, 바늘이 점수를 가리킨다 */
 function Gauge({ score, rating }: { score: number; rating: string | null }) {
   const now = toneOf(score);
-  const [nx, ny] = at(score, 70);
+  // 바늘은 0(왼쪽)을 가리키게 그려 두고 돌린다. 0~100 이 반 바퀴(180도)
+  const turn = { "--turn": `${(score * 1.8).toFixed(1)}deg` } as CSSProperties;
   return (
     <svg
       className="gauge"
@@ -57,14 +62,18 @@ function Gauge({ score, rating }: { score: number; rating: string | null }) {
       role="img"
       aria-label={`공포·탐욕 지수 ${Math.round(score)}, ${rating ?? ""}`}
     >
-      {BANDS.map((b) => (
+      {BANDS.map((b, i) => (
         <path
           key={b.tone}
           d={arc(b.from, b.to)}
-          className={`gauge-band mood-${b.tone}${b.tone === now ? " is-now" : ""}`}
+          pathLength={1}
+          className={`gauge-band m-draw mood-${b.tone}${b.tone === now ? " is-now" : ""}`}
+          style={{ "--i": i } as CSSProperties}
         />
       ))}
-      <line x1={CX} y1={CY} x2={nx} y2={ny} className="gauge-needle" />
+      <g className="gauge-turn" style={turn}>
+        <line x1={CX} y1={CY} x2={CX - 70} y2={CY} className="gauge-needle" />
+      </g>
       <circle cx={CX} cy={CY} r={6} className="gauge-hub" />
       <text x={12} y={126} className="axis">
         0
@@ -76,7 +85,54 @@ function Gauge({ score, rating }: { score: number; rating: string | null }) {
   );
 }
 
+/** 최근 공포·탐욕 추이 (0~100). 가운데 50 줄 위는 탐욕, 아래는 공포 */
+function FgHistory({ points }: { points: Sentiment["history"] }) {
+  // 게이지보다 아래에 있어 따로 화면에 들어올 때 그린다
+  const ref = useRef<HTMLElement>(null);
+  const shown = useInView(ref);
+  const n = points.length;
+  const x = (i: number) => (i / (n - 1)) * 100;
+  const y = (v: number) => 40 - (v / 100) * 40;
+  const line = points
+    .map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(2)},${y(p.score).toFixed(2)}`)
+    .join(" ");
+  const last = points[n - 1];
+  return (
+    <figure ref={ref} className={`fg-history reveal${shown ? " is-in" : ""}`}>
+      <figcaption>
+        <span>최근 {n}일</span>
+        <span className="num">
+          최저 {Math.round(Math.min(...points.map((p) => p.score)))} · 최고{" "}
+          {Math.round(Math.max(...points.map((p) => p.score)))}
+        </span>
+      </figcaption>
+      {/* 바탕(구간)과 선을 두 장으로 겹친다. 선만 왼쪽부터 걷어 내듯 드러내려고 나눴다
+          (늘여 그리는 선은 non-scaling-stroke 라 선 그리기(m-draw)가 어긋난다) */}
+      <div className="fg-plot">
+        <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="0" y="0" width="100" height="20" className="fg-zone-greed" />
+          <rect x="0" y="20" width="100" height="20" className="fg-zone-fear" />
+          <line x1="0" x2="100" y1="20" y2="20" className="fg-mid" />
+        </svg>
+        <svg
+          viewBox="0 0 100 40"
+          preserveAspectRatio="none"
+          className="m-wipe"
+          role="img"
+          aria-label={`최근 ${n}일 공포·탐욕 지수 추이, 마지막 ${Math.round(last.score)}`}
+        >
+          <path d={line} className="fg-line" />
+        </svg>
+      </div>
+    </figure>
+  );
+}
+
 function FearGreed({ data }: { data: Sentiment }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const shown = useInView(ref);
+  const score = Math.round(data.score);
+  const counted = Math.round(useCountUp(data.score, shown));
   const tone = (data.rating && TONE[data.rating]) || toneOf(data.score);
   const past: [string, number | null][] = [
     ["전일", data.previous_close],
@@ -85,23 +141,28 @@ function FearGreed({ data }: { data: Sentiment }) {
     ["1년 전", data.year_ago],
   ];
   return (
-    <div className="fg">
+    <div ref={ref} className={`fg reveal${shown ? " is-in" : ""}`}>
       <h3>
         공포·탐욕 지수 <span className="muted-text">CNN</span>
       </h3>
       <Gauge score={data.score} rating={data.rating} />
       <p className="fg-score">
-        <b>{Math.round(data.score)}</b>
-        {data.rating && <span className={`mood-chip mood-${tone}`}>{data.rating}</span>}
+        {/* 세는 동안 자릿수가 바뀌어도 옆 이름표가 움직이지 않게 끝 자릿수만큼 자리를 잡는다.
+            읽어 주는 값은 게이지의 설명(aria-label)에 있다 */}
+        <b aria-hidden="true" style={{ minWidth: `${String(score).length}ch` }}>
+          {counted}
+        </b>
+        {data.rating && <span className={`mood-chip m-fade mood-${tone}`}>{data.rating}</span>}
       </p>
       <dl className="fg-past">
-        {past.map(([label, value]) => (
-          <div key={label}>
+        {past.map(([label, value], i) => (
+          <div key={label} className="m-fade" style={{ "--i": i } as CSSProperties}>
             <dt>{label}</dt>
             <dd>{value === null ? "–" : Math.round(value)}</dd>
           </div>
         ))}
       </dl>
+      {data.history.length > 1 && <FgHistory points={data.history} />}
     </div>
   );
 }

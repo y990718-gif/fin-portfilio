@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import type { Quote, QuoteGroup } from "../lib/api";
 import { niceLimit } from "../lib/chart";
 import { direction, formatChange, formatNumber, formatPct } from "../lib/format";
+import { useNow } from "../lib/clock";
 import { latestLiveTime, useLiveQuotes, withLive, type LiveState } from "../lib/live";
 import { BOARDS, boardOf, boardQuotes, type BoardKey } from "../lib/market";
 import { Icon } from "./Icon";
@@ -145,6 +146,21 @@ export function QuoteTabs({
   );
 }
 
+// 이보다 오래된 값은 "장중 실시간"이라 부르지 않는다
+const FRESH_MS = 15 * 60_000;
+
+/** 마지막 거래 시각을 "11월 28일 06:59" 처럼 (한국 시간) */
+function lastTrade(iso: string): string {
+  return new Date(iso).toLocaleString("ko-KR", {
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Seoul",
+  });
+}
+
 /** 실시간 시각을 한국 시간 시:분:초로 */
 function clock(iso: string): string {
   return new Date(iso).toLocaleTimeString("ko-KR", {
@@ -161,7 +177,17 @@ function clock(iso: string): string {
  * 늘 한 줄을 차지해서 실시간이 붙었다 떨어져도 아래가 밀리지 않는다
  */
 export function LiveNote({ quotes, live }: { quotes: Quote[]; live: LiveState }) {
+  const now = useNow(15_000);
   const at = latestLiveTime(quotes);
+  // Yahoo 는 연결하자마자 지난 거래값을 보내 준다. 장이 닫혀 있으면 그건 실시간이 아니다
+  if (at && now - Date.parse(at) > FRESH_MS) {
+    return (
+      <p className="live-note">
+        <span className="live-dot" aria-hidden="true" />장 마감 · 마지막 거래 {lastTrade(at)} 기준
+        <span className="muted-text">· Yahoo</span>
+      </p>
+    );
+  }
   if (at) {
     return (
       <p className="live-note is-live">
