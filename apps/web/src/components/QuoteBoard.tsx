@@ -10,7 +10,7 @@ import { BOARDS, boardOf, boardQuotes, type BoardKey } from "../lib/market";
 import { Icon } from "./Icon";
 import { QuoteChart, Sparkline } from "./QuoteChart";
 
-const GROUPS: QuoteGroup[] = ["환율", "증시", "금리·원자재"];
+const GROUPS: QuoteGroup[] = ["환율", "증시", "금리·원자재", "심리"];
 const BOARD_STORE = "quote-board";
 
 interface Selection {
@@ -61,7 +61,8 @@ export function QuoteTabs({
   const listRef = useRef<HTMLUListElement>(null);
   const boards = BOARDS.filter((b) => boardQuotes(quotes, b.key).length > 0);
   const current = quotes.find((q) => q.ticker === selected);
-  const wanted = onSelect && current ? boardOf(current) : own;
+  // 고른 지표가 탭에 없는 것(VIX 등)이면 지금 보던 탭을 그대로 둔다
+  const wanted = (onSelect && current && boardOf(current)) || own;
   const active = boards.find((b) => b.key === wanted) ?? boards[0];
   const items = active ? boardQuotes(quotes, active.key) : [];
 

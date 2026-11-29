@@ -36,6 +36,22 @@
   --hm-up: #06705f;
   --hm-down: #c8381a;
   --track: rgb(18 24 32 / 0.07); /* 바탕에 바로 놓는 탭 묶음의 홈 */
+  /* 뼈대 화면(스켈레톤) 막대: 바탕 위 / 흰 패널 위. a 가 막대색, b 가 지나가는 빛 */
+  --sk-a: #dde2df;
+  --sk-b: #e9edeb;
+  --sk-panel-a: #eceff0;
+  --sk-panel-b: #f6f8f7;
+  /* 시장 심리 5단계 (극단적 공포 → 극단적 탐욕). 공포 파랑·탐욕 주황, -ink 는 칩 글자색 */
+  --mood-1: #2f5fb3;
+  --mood-1-ink: #2a56a3;
+  --mood-2: #8aa6dc;
+  --mood-2-ink: #3d5fa0;
+  --mood-3: #c9cfd6;
+  --mood-3-ink: #3c4652;
+  --mood-4: #f0b27a;
+  --mood-4-ink: #8a4f12;
+  --mood-5: #d9772b;
+  --mood-5-ink: #8a4410;
 
   --display: "Black Han Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --sans:
@@ -84,6 +100,20 @@
     --hm-up: #3cc2a6;
     --hm-down: #f2714f;
     --track: rgb(230 234 239 / 0.08);
+    --sk-a: #1b2128;
+    --sk-b: #252c35;
+    --sk-panel-a: #1f262e;
+    --sk-panel-b: #2a323c;
+    --mood-1: #6590ee;
+    --mood-1-ink: #9db9f5;
+    --mood-2: #3e5f9e;
+    --mood-2-ink: #a9bde6;
+    --mood-3: #4a525c;
+    --mood-3-ink: #b4bdc8;
+    --mood-4: #a8693a;
+    --mood-4-ink: #f0b27a;
+    --mood-5: #e08a45;
+    --mood-5-ink: #f5a466;
     color-scheme: dark;
   }
 }
@@ -118,6 +148,20 @@
   --hm-up: #3cc2a6;
   --hm-down: #f2714f;
   --track: rgb(230 234 239 / 0.08);
+  --sk-a: #1b2128;
+  --sk-b: #252c35;
+  --sk-panel-a: #1f262e;
+  --sk-panel-b: #2a323c;
+  --mood-1: #6590ee;
+  --mood-1-ink: #9db9f5;
+  --mood-2: #3e5f9e;
+  --mood-2-ink: #a9bde6;
+  --mood-3: #4a525c;
+  --mood-3-ink: #b4bdc8;
+  --mood-4: #a8693a;
+  --mood-4-ink: #f0b27a;
+  --mood-5: #e08a45;
+  --mood-5-ink: #f5a466;
   color-scheme: dark;
 }
 
@@ -168,6 +212,10 @@ a {
   * {
     scroll-behavior: auto !important;
     transition: none !important;
+  }
+
+  .sk {
+    animation: none !important;
   }
 }
 
@@ -627,6 +675,8 @@ a {
 }
 
 .desk-card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   padding: 14px 16px;
   border: 1px solid var(--hair);
@@ -634,61 +684,69 @@ a {
   background: var(--surface);
 }
 
-.desk-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.desk-head h3 {
+.desk-title {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin-bottom: 10px;
   font-size: 0.86rem;
   font-weight: 700;
 }
 
-.desk-head h3 .icon {
+.desk-title .icon {
   width: 17px;
   height: 17px;
   color: var(--accent);
 }
 
-.desk-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+/* 관련 시세 두 줄. 이름·값·등락률 칸을 표처럼 맞춰 카드끼리 모양이 같다 */
+.desk-quotes {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 0.78rem;
 }
 
-.quote-chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 6px 9px;
-  border: 1px solid var(--hair);
-  border-radius: 6px;
-  background: var(--surface-2);
-  color: var(--ink);
-  font-size: 0.72rem;
+.desk-quotes li + li {
+  border-top: 1px solid var(--hair);
+}
+
+.desk-quote {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 4.8em;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 10px;
+  color: inherit;
   text-decoration: none;
+}
+
+.dq-name {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.chip-name {
-  color: var(--ink-soft);
-  font-weight: 600;
-}
-
-.chip-value,
-.chip-change {
+.dq-value,
+.dq-change {
   font-family: var(--mono);
+  text-align: right;
+  white-space: nowrap;
 }
 
-.chip-value {
+.dq-value {
   font-weight: 600;
+}
+
+/* 근거 보기는 카드 맨 아래에 붙여 세 카드의 줄을 맞춘다 */
+.desk-card .why {
+  margin-top: auto;
 }
 
 .why summary {
@@ -797,6 +855,23 @@ a {
   object-fit: cover;
   border-radius: 6px;
   background: var(--surface-2);
+}
+
+/* 사진이 없는 기사: 통장 줄 무늬 위에 분류 아이콘과 이름 (사진 있는 기사와 같은 자리·크기) */
+.thumb-placeholder {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  background: repeating-linear-gradient(to bottom, var(--surface-2) 0 9px, var(--hair) 9px 10px);
+  color: var(--ink-faint);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.thumb-placeholder .icon {
+  width: 24px;
+  height: 24px;
 }
 
 /* 뉴스 분류 꼬리표 */
@@ -2353,15 +2428,27 @@ button:disabled {
     font-size: 1.45rem;
   }
 
+  /* 왼쪽 그래프 + 시장 심리, 오른쪽 전체 시세 표(두 줄에 걸침). 남는 높이는 두 번째 줄로 보내
+     그래프와 시장 심리가 붙어 있게 한다 */
   .market-grid {
     grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: auto 1fr;
     align-items: start;
   }
 
-  /* 표를 내려도 그래프가 화면에 남아, 줄을 누르면 바뀌는 걸 바로 본다 */
-  .chart-panel {
-    position: sticky;
-    top: 16px;
+  .market-grid .chart-panel {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .market-grid .sentiment {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .market-grid .table-panel {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 }
 
@@ -2413,5 +2500,395 @@ button:disabled {
   .hm-side .movers-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
+  }
+}
+
+/* ── 뼈대 화면(스켈레톤) ─────────────────────────
+   실제 화면과 같은 틀 안에 회색 막대를 두고 빛이 왼쪽으로 지나가게 한다 */
+.sk {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--sk-a) 30%, var(--sk-b) 50%, var(--sk-a) 70%);
+  background-size: 300% 100%;
+  animation: sk-shine 1.4s linear infinite;
+}
+
+.sk-panel {
+  --sk-a: var(--sk-panel-a);
+  --sk-b: var(--sk-panel-b);
+}
+
+.sk-round {
+  border-radius: 999px;
+}
+
+@keyframes sk-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.sk-chips {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+/* 묶음 탭 자리: 첫 칸만 고른 모양 */
+.sk-tab {
+  min-height: 40px;
+  border-radius: 8px;
+}
+
+.sk-tab.is-on {
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+.skeleton-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.skeleton-list li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--hair);
+}
+
+.skeleton-list li:first-child {
+  border-top: 0;
+}
+
+/* 그래프·히트맵 판 자리 (판 높이는 바깥이 정함) */
+.plot-skeleton {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  --sk-a: var(--sk-panel-a);
+  --sk-b: var(--sk-panel-b);
+}
+
+.slow-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--notice);
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.slow-hint .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── 오류 화면 ─────────────────────────────
+   화면 전체가 실패하면 단말기 그림 + 다시 시도, 한 칸만 실패하면 그 칸 안에 한 줄 */
+.error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 56px 12px 40px;
+  text-align: center;
+}
+
+.error-state .art {
+  color: var(--ink);
+}
+
+.art-marker {
+  fill: var(--marker);
+}
+
+.art-paper {
+  fill: var(--surface);
+}
+
+.art-accent {
+  stroke: var(--accent);
+}
+
+.art-red {
+  stroke: var(--index-red);
+}
+
+.error-state h1 {
+  margin-top: 4px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.error-state p {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.error-state button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  margin-top: 8px;
+}
+
+.error-state button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.error-state .error-code {
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+.inline-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+}
+
+.chart-empty .inline-error {
+  padding: 0 16px;
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.link-button .icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* ── 시장 심리 패널 ─────────────────────────
+   왼쪽 공포·탐욕 반원 게이지, 오른쪽 VIX 와 세부 지표. 공포 파랑 · 탐욕 주황 */
+.mood-xfear {
+  --mood: var(--mood-1);
+  --mood-ink: var(--mood-1-ink);
+}
+.mood-fear {
+  --mood: var(--mood-2);
+  --mood-ink: var(--mood-2-ink);
+}
+.mood-neutral {
+  --mood: var(--mood-3);
+  --mood-ink: var(--mood-3-ink);
+}
+.mood-greed {
+  --mood: var(--mood-4);
+  --mood-ink: var(--mood-4-ink);
+}
+.mood-xgreed {
+  --mood: var(--mood-5);
+  --mood-ink: var(--mood-5-ink);
+}
+
+.mood-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.fg h3,
+.vix h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.gauge {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  margin: 0 auto;
+}
+
+.gauge-band {
+  fill: none;
+  stroke: var(--mood);
+  stroke-width: 18;
+  opacity: 0.35;
+}
+
+.gauge-band.is-now {
+  opacity: 1;
+}
+
+.gauge-needle {
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.gauge-hub {
+  fill: var(--ink);
+}
+
+.fg-score {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  margin-top: -4px;
+}
+
+.fg-score b {
+  font-family: var(--mono);
+  font-size: 1.9rem;
+  line-height: 1.2;
+}
+
+.mood-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mood) 20%, transparent);
+  color: var(--mood-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.fg-past {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 12px 0 0;
+  text-align: center;
+  font-size: 0.72rem;
+}
+
+.fg-past dt {
+  color: var(--ink-faint);
+}
+
+.fg-past dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.mood-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.vix {
+  padding: 12px 14px;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+}
+
+.vix-zone {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--notice);
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.vix-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  font-family: var(--mono);
+}
+
+.vix-value b {
+  font-size: 1.4rem;
+}
+
+.vix-value span {
+  font-size: 0.76rem;
+}
+
+.mood-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mood-parts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hair);
+  font-size: 0.8rem;
+}
+
+.part-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.part-name small {
+  color: var(--ink-faint);
+  font-size: 0.7rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* 시장 심리: 태블릿부터 게이지와 VIX·세부 지표를 나란히, 뼈대 탭 칸도 폭을 준다 */
+@media (min-width: 600px) {
+  .mood-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .board-tabs .sk-tab {
+    width: 76px;
   }
 }

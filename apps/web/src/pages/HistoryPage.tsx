@@ -4,7 +4,8 @@ import { Link, useNavigate } from "react-router";
 
 import { Icon } from "../components/Icon";
 import { MarketCalendar } from "../components/MarketCalendar";
-import { ErrorMessage, Loading } from "../components/Status";
+import { Bone, ListSkeleton } from "../components/Skeleton";
+import { ErrorMessage } from "../components/Status";
 import { api, useApi, type BriefingSummary } from "../lib/api";
 import { dateParts, direction, formatPctArrow, shortDate } from "../lib/format";
 
@@ -112,14 +113,27 @@ function useBriefingPages() {
     }
   }, []);
 
-  return { items, done, loading, error, more };
+  // 실패한 쪽을 다시 부른다 (다시 시도 버튼, 인터넷이 다시 연결될 때)
+  const retry = useCallback(() => {
+    setError(null);
+    void more();
+  }, [more]);
+
+  // 인터넷이 끊겨 실패했다면 다시 연결될 때 저절로 이어 부른다
+  useEffect(() => {
+    if (!error) return;
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [error, retry]);
+
+  return { items, done, loading, error, more, retry };
 }
 
 /** 지난 브리핑 탭: 코스피 등락 막대, 날짜로 찾기, 달별 목록(무한 스크롤) */
 export function HistoryPage() {
   const range = useApi(api.briefingRange, "range");
   const chart = useApi(() => api.briefings(60), "history-chart");
-  const { items, done, loading, error, more } = useBriefingPages();
+  const { items, done, loading, error, more, retry } = useBriefingPages();
   const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -146,6 +160,11 @@ export function HistoryPage() {
         </div>
         {range.status === "ready" && <DateJump first={range.data.first} last={range.data.last} />}
       </header>
+      {chart.status === "loading" && (
+        <div className="calendar" aria-hidden="true">
+          <Bone h={176} onPanel />
+        </div>
+      )}
       {chart.status === "ready" && chart.data.length > 0 && <MarketCalendar items={chart.data} />}
 
       {byMonth(items).map(([month, list]) => (
@@ -187,11 +206,14 @@ export function HistoryPage() {
         </section>
       ))}
 
-      {error && <ErrorMessage error={error} />}
+      {error && <ErrorMessage error={error} onRetry={retry} />}
       {!done && !error && (
         <div ref={sentinel} className="load-more">
           {loading ? (
-            <Loading />
+            <ListSkeleton
+              rows={items.length ? 2 : 6}
+              label={items.length ? "더 불러오는 중" : "지난 브리핑을 불러오는 중"}
+            />
           ) : (
             <button type="button" className="secondary" onClick={more}>
               더 보기

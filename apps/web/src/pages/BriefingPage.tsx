@@ -5,7 +5,8 @@ import { Link, useParams } from "react-router";
 import { BriefingView, Kicker } from "../components/BriefingView";
 import { Icon } from "../components/Icon";
 import { MarketBoard, QuoteTabs } from "../components/QuoteBoard";
-import { ErrorMessage, Loading } from "../components/Status";
+import { BriefingSkeleton } from "../components/Skeleton";
+import { ErrorMessage } from "../components/Status";
 import { api, useApi, type Briefing } from "../lib/api";
 import { defaultTicker } from "../lib/market";
 
@@ -37,9 +38,13 @@ export function BriefingPage() {
         <Icon name="back" />
         지난 브리핑
       </Link>
-      {state.status === "loading" && <Loading />}
+      {state.status === "loading" && <BriefingSkeleton board={false} />}
       {state.status === "error" && (
-        <ErrorMessage error={state.error} emptyText="이 날짜의 브리핑은 없어요." />
+        <ErrorMessage
+          error={state.error}
+          emptyText="이 날짜의 브리핑은 없어요."
+          onRetry={state.reload}
+        />
       )}
       {state.status === "ready" && (
         <>

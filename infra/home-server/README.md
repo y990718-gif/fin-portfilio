@@ -191,7 +191,8 @@ sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
 sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
   /opt/morning-brief/apps/api/.venv/bin/morning-brief backfill --limit 60'   # 미리보기: --dry-run --limit 1
 
-# 히트맵·일정을 지금 새로 받기 (GPT·알림 없음). 같은 형태로 watch(긴급 이슈 한 번), remind(내일 일정 알림 한 번)
+# 히트맵·시장 심리·일정을 지금 새로 받기 (GPT·알림 없음). 같은 형태로 watch(긴급 이슈 한 번), remind(내일 일정 알림 한 번),
+#   history --ticker 005930.KS (새 지표의 지난 종가 채우기. 이미 있는 날은 그대로)
 sudo -u morning-brief bash -c 'set -a; . /etc/morning-brief/app.env; set +a; \
   /opt/morning-brief/apps/api/.venv/bin/morning-brief refresh'
 ```

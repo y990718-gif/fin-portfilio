@@ -2,7 +2,8 @@
 // 일정 날짜는 공식 일정표·Yahoo Finance 예정일 그대로 보여 준다. AI 는 날짜를 만들지 않는다.
 import { Kicker } from "../components/BriefingView";
 import { Icon } from "../components/Icon";
-import { ErrorMessage, Loading } from "../components/Status";
+import { ListSkeleton } from "../components/Skeleton";
+import { InlineError } from "../components/Status";
 import { api, useApi, type MarketEvent } from "../lib/api";
 import { daysUntil, dDayLabel, shortDate, shortDateTime } from "../lib/format";
 
@@ -19,8 +20,10 @@ function Alerts() {
       <Kicker icon="flash" note="1시간마다 확인">
         긴급 이슈
       </Kicker>
-      {state.status === "loading" && <Loading />}
-      {state.status === "error" && <ErrorMessage error={state.error} />}
+      {state.status === "loading" && <ListSkeleton rows={3} label="긴급 이슈를 불러오는 중" />}
+      {state.status === "error" && (
+        <InlineError text="긴급 이슈를 불러오지 못했어요." onRetry={state.reload} />
+      )}
       {state.status === "ready" &&
         (state.data.length === 0 ? (
           <p className="empty-note">
@@ -56,8 +59,10 @@ function Events() {
       <Kicker icon="calendar" note="하루 전 오전 8시 알림">
         다가오는 일정
       </Kicker>
-      {state.status === "loading" && <Loading />}
-      {state.status === "error" && <ErrorMessage error={state.error} />}
+      {state.status === "loading" && <ListSkeleton rows={4} label="일정을 불러오는 중" />}
+      {state.status === "error" && (
+        <InlineError text="일정을 불러오지 못했어요." onRetry={state.reload} />
+      )}
       {state.status === "ready" &&
         (state.data.length === 0 ? (
           <p className="empty-note">앞으로 120일 안에 잡힌 일정이 없어요.</p>

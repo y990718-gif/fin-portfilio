@@ -95,6 +95,14 @@ def latest_heatmap(db: Database = Depends(db_dep)) -> dict:
     return market_map
 
 
+@router.get("/sentiment/latest")
+def latest_sentiment(db: Database = Depends(db_dep)) -> dict:
+    sentiment = store.latest_sentiment(db)
+    if sentiment is None:
+        raise HTTPException(404, "아직 시장 심리 데이터가 없습니다.")
+    return sentiment
+
+
 @router.get("/events/upcoming")
 def upcoming_events(days: int = Query(60, ge=1, le=366), db: Database = Depends(db_dep)) -> list[dict]:
     today = datetime.now(KST).date()

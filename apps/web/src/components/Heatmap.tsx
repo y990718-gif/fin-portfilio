@@ -2,11 +2,13 @@
 // 히트맵만 미국식 색(상승 초록·하락 빨강)이고, 고른 종목·오른/내린 종목·숫자표를 함께 둔다.
 import { useMemo, useState, type PointerEvent } from "react";
 
-import { api, useApi, type MarketMapItem } from "../lib/api";
+import { api, ApiError, useApi, type MarketMapItem } from "../lib/api";
 import { useWidth } from "../lib/chart";
 import { dateParts, direction, formatPctArrow } from "../lib/format";
 import { squarify, type Rect } from "../lib/treemap";
 import { Icon } from "./Icon";
+import { PlotSkeleton } from "./Skeleton";
+import { InlineError } from "./Status";
 
 // 등락률 구간. 히트맵만 미국식으로 상승 초록(u), 하락 빨강(d), 거의 그대로면 회색 (사용자 요청).
 // 나머지 화면은 한국식(상승 빨강·하락 파랑) 그대로다. 색은 styles.css 의 --hm-* 토큰
@@ -144,12 +146,17 @@ export function Heatmap() {
       {/* 넓은 PC 에서는 오른쪽에 고른 종목·범례·오른/내린 종목 단을 둔다 */}
       <div className="hm-body">
         <div ref={ref} className="hm-plot" style={{ height }}>
-          {state.status === "loading" && <p className="chart-empty">불러오는 중…</p>}
-          {state.status === "error" && (
-            <p className="chart-empty">
-              히트맵 데이터가 아직 없어요. 내일 아침 브리핑 때 채워져요.
-            </p>
-          )}
+          {state.status === "loading" && <PlotSkeleton />}
+          {state.status === "error" &&
+            (state.error instanceof ApiError && state.error.status === 404 ? (
+              <p className="chart-empty">
+                히트맵 데이터가 아직 없어요. 내일 아침 브리핑 때 채워져요.
+              </p>
+            ) : (
+              <div className="chart-empty">
+                <InlineError text="히트맵을 불러오지 못했어요." onRetry={state.reload} />
+              </div>
+            ))}
           {width > 0 && tiles.length > 0 && (
             <svg
               width={width}

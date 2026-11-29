@@ -6,7 +6,8 @@ export type BoardKey = "kr" | "global" | "fx" | "rates";
 
 // 오늘 시세 탭 묶음 (야후 티커, 보여 줄 순서). 목록에 없는 새 지표는 수집 그룹을 따라 들어간다
 export const BOARDS: { key: BoardKey; label: string; icon: IconName; tickers: string[] }[] = [
-  { key: "kr", label: "국내", icon: "won", tickers: ["^KS11", "^KQ11"] },
+  // 국내는 지수 둘 + 관심이 가장 많이 몰리는 대표 종목 둘(삼성전자·SK하이닉스)
+  { key: "kr", label: "국내", icon: "won", tickers: ["^KS11", "^KQ11", "005930.KS", "000660.KS"] },
   {
     key: "global",
     label: "해외",
@@ -24,7 +25,9 @@ export const BOARDS: { key: BoardKey; label: string; icon: IconName; tickers: st
 
 const LISTED = new Set(BOARDS.flatMap((b) => b.tickers));
 
-function fallbackBoard(quote: Quote): BoardKey {
+/** BOARDS 에 없는 지표가 들어갈 묶음. 시장 심리(VIX)는 따로 패널이 있어 어느 탭에도 넣지 않는다 */
+function fallbackBoard(quote: Quote): BoardKey | null {
+  if (quote.group === "심리") return null;
   if (quote.group === "환율") return "fx";
   if (quote.group === "금리·원자재") return "rates";
   return /\.(KS|KQ)$/.test(quote.ticker) ? "kr" : "global";
@@ -39,7 +42,7 @@ export function boardQuotes(quotes: Quote[], key: BoardKey): Quote[] {
 }
 
 /** 지표가 들어갈 시세 묶음. BOARDS 에 없는 지표는 수집 그룹·티커로 정한다 */
-export function boardOf(quote: Quote): BoardKey {
+export function boardOf(quote: Quote): BoardKey | null {
   return BOARDS.find((b) => b.tickers.includes(quote.ticker))?.key ?? fallbackBoard(quote);
 }
 

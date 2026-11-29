@@ -83,6 +83,7 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 | `apps/api/src/morning_brief/images.py` | 뉴스 대표 사진을 받아 640px WebP 로 줄여 서버 컨테이너 안 Garage(`127.0.0.1:3900`)에 저장, `/api/images/` 로 내보냄 |
 | `apps/api/src/morning_brief/backfill.py` | 지난 브리핑에 나중에 생긴 항목(키워드·결론·분류·사진)을 채우는 `morning-brief backfill` |
 | `apps/api/src/morning_brief/collect/heatmap.py` | 나스닥 100 히트맵 (Nasdaq 공식 API: 시가총액·등락률·업종) |
+| `apps/api/src/morning_brief/collect/sentiment.py` | 시장 심리: CNN 공포·탐욕 지수와 세부 지표 7개 (비공식 주소라 막히면 그 칸만 비움). VIX 는 `market.py` 의 `TICKERS` |
 | `apps/api/src/morning_brief/collect/events.py` | 일정. `FOMC_DECISION_DAYS`·`BOK_DECISION_DAYS`(공식 일정표를 옮겨 적음, 새해 일정이 나오면 이어 적기), 실적 챙길 기업은 `WATCHLIST` |
 | `apps/api/src/morning_brief/issues.py` | 내일 일정 알림(`remind_tomorrow`)과 긴급 이슈 감시(`run_watch`, 고르는 기준은 `WATCH_PROMPT`) |
 | `apps/api/src/morning_brief/pipeline.py` | 한 번 실행: 수집(시세·뉴스·히트맵·일정) → 요약 → DB 저장 → 알림(·Notion) |
@@ -92,6 +93,8 @@ GPT(OpenAI)로 요약하고, MongoDB에 쌓아 아이폰 홈 화면 앱(PWA)으�
 | `apps/api/src/morning_brief/notion.py` | (선택) Notion 게시. `NOTION_*` 값이 있을 때만 |
 | `apps/web/src/components/BriefingView.tsx` | AI 브리핑 화면. 오늘 시세 → 한눈에 → 분야별 한 줄(결론 + 관련 시세, 근거는 접기) → 뉴스, 넓은 화면은 오른쪽에 공부 카드 단 |
 | `apps/web/src/components/QuoteBoard.tsx` · `lib/market.ts` | 오늘 시세(국내·해외·환율·금리·원자재 탭 + 값·등락폭·등락률 카드)와 전체 시세 표. 탭에 넣을 지표는 `BOARDS`에 |
+| `apps/web/src/components/SentimentPanel.tsx` | 시장 탭의 시장 심리 패널 (공포·탐욕 반원 게이지 · VIX · 세부 지표). 공포 파랑 · 탐욕 주황 (`--mood-*`) |
+| `apps/web/src/components/Skeleton.tsx` · `Status.tsx` · `Illustration.tsx` | 불러오는 동안 뼈대 화면, 응답 지연·연결 끊김 오류 화면(직접 그린 그림)과 다시 시도 |
 | `apps/web/src/components/Heatmap.tsx` · `lib/treemap.ts` | 나스닥 100 히트맵 (칸 넓이 = 시가총액, 색 = 등락률, 히트맵만 미국식 상승 초록·하락 빨강) |
 | `apps/web/src/components/Icon.tsx` · `src/assets/` | 직접 그린 SVG 아이콘(`icons/`)과 로고(`brand/mark.svg`) |
 | `apps/web/src/pages/` | 탭: AI 브리핑(`TodayPage`) · 시장 · 이슈·일정 · 지난 브리핑(무한 스크롤·날짜로 찾기) · 설정 |
@@ -121,6 +124,8 @@ MongoDB `morning_brief` DB 의 컬렉션 목록과 각 문서를 구분하는 �
 1. `collect/market.py`의 `TICKERS`에 (그룹, 이름, 야후 티커, 소수점)을 넣습니다.
 2. 오늘 시세 탭에서 보일 자리를 `apps/web/src/lib/market.ts`의 `BOARDS`에 정합니다. 넣지 않으면 수집 그룹을 따라 들어갑니다.
 3. 한 탭에 다섯 개가 넘으면 태블릿·PC에서 카드가 두 줄이 됩니다. 넘기려면 화면을 먼저 확인합니다.
+4. 배포 뒤 서버에서 `morning-brief history --ticker <티커>`로 지난 종가를 채웁니다. 매일 아침 수집은 그날 값 하나만 쌓아서,
+   채우지 않으면 새 지표의 추이 그래프가 다 차기까지 한 달쯤 걸립니다. 이미 있는 날은 덮어쓰지 않습니다.
 
 ## 먼저 확인받을 것
 
@@ -150,6 +155,10 @@ MongoDB `morning_brief` DB 의 컬렉션 목록과 각 문서를 구분하는 �
   화면 폭 구간은 모바일 ~599 · 태블릿 600–1023 · PC 1024–1439 · 넓은 PC 1440~ 입니다. 누르는 곳은 44px 이상으로 둡니다.
 - **눌러도 화면이 들썩이지 않게 한다**: 고른 상태는 색·바탕·그림자·밑줄로만 표시하고 굵기·여백을 바꾸지 않습니다.
   데이터를 받기 전에도 자리 높이를 잡아 두고, 탭을 바꿔도 아래 내용이 밀리지 않게 합니다.
+- **불러오는 중은 뼈대 화면, 실패는 다시 시도**: "불러오는 중…" 글자 대신 `Skeleton.tsx` 의 뼈대를 실제 화면과 같은 틀로 그립니다.
+  요청은 15초(`REQUEST_TIMEOUT_MS`)가 지나면 응답 지연으로 끊고, 화면 전체가 실패하면 `ErrorMessage`(그림 + 다시 시도),
+  그래프처럼 한 칸만 실패하면 `InlineError` 를 씁니다. `useApi` 의 `reload` 로 다시 부르고, 인터넷이 다시 연결되면 저절로 다시 부릅니다.
+- **같은 종류의 카드는 같은 모양**: 사진이 없는 뉴스도 같은 자리에 분류 그림을 두고, 분야 카드는 시세 두 줄로 맞춥니다.
 
 ### 주석
 
