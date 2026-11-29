@@ -74,7 +74,7 @@ class Quote:
         }
 
 
-def _to_display(ticker: str, value: float) -> float:
+def to_display(ticker: str, value: float) -> float:
     """야후 값을 화면 단위로 바꾼다. 엔은 100엔당 원, 위안은 원/위안 값을 뒤집어 1위안당 원으로."""
     if ticker == "JPYKRW=X":
         return value * 100
@@ -97,8 +97,8 @@ def fetch_quotes() -> list[Quote]:
             if len(closes) < 2:
                 print(f"[market] {ticker}: 데이터 부족, 건너뜀")
                 continue
-            price = _to_display(ticker, float(closes.iloc[-1]))
-            prev = _to_display(ticker, float(closes.iloc[-2]))
+            price = to_display(ticker, float(closes.iloc[-1]))
+            prev = to_display(ticker, float(closes.iloc[-2]))
             quotes.append(
                 Quote(group, name, ticker, price, prev, closes.index[-1].strftime("%Y-%m-%d"), digits)
             )
@@ -122,7 +122,7 @@ def fetch_history(days: int = 40, tickers: list[str] | None = None) -> list[Quot
         except Exception as e:  # 한 지표 실패가 나머지를 막지 않도록
             print(f"[market] {ticker} 기록 실패: {e}")
             continue
-        values = [_to_display(ticker, float(v)) for v in closes]
+        values = [to_display(ticker, float(v)) for v in closes]
         for i in range(1, len(values)):
             date = closes.index[i].strftime("%Y-%m-%d")
             quotes.append(Quote(group, name, ticker, values[i], values[i - 1], date, digits))

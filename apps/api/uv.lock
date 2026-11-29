@@ -1220,6 +1220,7 @@ dependencies = [
     { name = "pywebpush" },
     { name = "requests" },
     { name = "uvicorn", extra = ["standard"] },
+    { name = "websockets" },
     { name = "yfinance" },
 ]
 
@@ -1243,6 +1244,7 @@ requires-dist = [
     { name = "pywebpush", specifier = ">=2" },
     { name = "requests", specifier = ">=2.32" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
+    { name = "websockets", specifier = ">=15" },
     { name = "yfinance", specifier = ">=0.2.50" },
 ]
 
