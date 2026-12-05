@@ -19,5 +19,5 @@
   - 바로 허용: `pnpm check`·포맷·린트·빌드·테스트, `pnpm dev:*`, PR·CI 상태 보기
   - 물어보고 실행: `pnpm brief:run`(GPT 요금·DB 저장), `morning-brief` 명령, `gh pr merge`(= 배포), 수동 배포 실행, 라이브러리 추가,
     `infra/`·`.github/`·`.claude/settings.json` 수정
-  - 막음: `.env` 읽기·쓰기, 강제 푸시, `main`으로 바로 푸시, 검사를 건너뛰는 관리자 머지
+  - 막음: 강제 푸시, `main`으로 바로 푸시, 검사를 건너뛰는 관리자 머지
   - 커밋·PR에 Claude 표시가 붙지 않게 attribution을 껐습니다.
