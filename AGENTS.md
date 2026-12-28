@@ -217,7 +217,8 @@ pnpm format               # 포맷을 자동으로 맞춤
 
 - API 키·토큰(`OPENAI_API_KEY`, `MONGODB_URI`의 비밀번호, `VAPID_PRIVATE_KEY`, `NOTION_TOKEN`, `S3_SECRET_KEY`, GitHub 토큰 등)은 절대 코드, 커밋, 문서, Notion에 적지 않습니다.
 - 로컬은 루트 `.env`(커밋되지 않음), 서버는 컨테이너의 `/etc/morning-brief/app.env`에만 둡니다.
-- 에이전트는 `.env`를 읽거나 출력하거나 고치지 않습니다. 값을 넣어야 하면 사용자에게 직접 넣는 방법을 안내합니다.
+- 에이전트는 사용자가 요청하면 로컬 `.env`를 만들거나 고칠 수 있습니다. 값을 대화·로그에 다시 출력하지 않고, 필요 없으면 열어 보지 않습니다.
+  서버 env(`/etc/morning-brief/app.env`)는 여전히 가원이 맡습니다.
 
 ## Git
 
@@ -241,7 +242,7 @@ pnpm format               # 포맷을 자동으로 맞춤
 |---|---|
 | `AGENTS.md` | 모든 에이전트가 따르는 규칙 (이 파일) |
 | `CLAUDE.md` | Claude Code 진입 파일. 이 파일을 불러오고 Claude Code 전용 내용만 덧붙임 |
-| `.claude/settings.json` | Claude Code 권한. 검사 명령은 바로 허용, 요금·DB 쓰기·배포·라이브러리 추가·서버 설정 수정은 물어보고, `.env`·강제 푸시·`main` 직접 푸시는 막음. 저장소에 커밋되어 같이 쓰는 사람 모두에게 적용 |
+| `.claude/settings.json` | Claude Code 권한. 검사 명령은 바로 허용, 요금·DB 쓰기·배포·라이브러리 추가·서버 설정 수정은 물어보고, 강제 푸시·`main` 직접 푸시는 막음. 저장소에 커밋되어 같이 쓰는 사람 모두에게 적용 |
 | `.github/pull_request_template.md` | PR 본문 순서와 확인 목록 |
 | `PLAN.md` · `README.md` | 기획과 사용법. 기능이 바뀌면 같이 고칩니다 |
 | `infra/home-server/README.md` | 서버 구성과 운영. 서버를 바꾸면 같이 고칩니다 |

@@ -36,12 +36,6 @@
       "Edit(/.claude/settings.json)"
     ],
     "deny": [
-      "Read(./.env)",
-      "Read(/.env)",
-      "Read(**/.env)",
-      "Edit(/.env)",
-      "Bash(cat .env)",
-      "Bash(cat ./.env)",
       "Bash(git push --force*)",
       "Bash(git push -f*)",
       "Bash(git push *--force*)",
