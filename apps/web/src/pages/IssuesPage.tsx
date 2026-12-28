@@ -1,9 +1,8 @@
-// 이슈·일정 탭: 다음 일정(크게) · 긴급 이슈와 알림 기준 · 월 달력 · 다가오는 일정 목록 (Claude Design '이슈·일정 다시 짜기' 시안).
+// 이슈·일정 탭: 다음 일정 · 긴급 이슈와 알림 기준 · 월 달력 · 다가오는 일정 목록 (Claude Design '이슈·일정 다시 짜기' 시안).
 // 일정 날짜는 공식 일정표·Yahoo Finance 예정일 그대로 보여 준다. AI 는 날짜를 만들지 않고 긴급 이슈를 고르기만 한다.
 // 발표 48시간 전부터는 남은 시간을 1초마다 흘려 보여 주고, 생중계·IR 페이지는 API 가 붙인 공식 주소로만 건다.
 import { useState } from "react";
 
-import { Kicker } from "../components/BriefingView";
 import { Icon } from "../components/Icon";
 import { Bone, ListSkeleton } from "../components/Skeleton";
 import { InlineError } from "../components/Status";
@@ -104,18 +103,15 @@ function Countdown({ event, compact = false }: { event: MarketEvent; compact?: b
   );
 }
 
-/** 공식 생중계·IR 페이지로 가는 버튼. 중계 시작 시각을 알면 함께 적는다 */
+/** 공식 생중계·IR 페이지로 가는 링크 (긴급 이슈의 원문 링크와 같은 모양). 중계 시작 시각을 알면 함께 적는다 */
 function WatchLink({ event }: { event: MarketEvent }) {
+  const name = watchName(event);
+  // "기자회견 생중계"처럼 링크 이름에 이미 들어 있으면 되풀이하지 않는다
+  const called = event.watch_label?.includes(name);
   return (
-    <a className="watch-link" href={event.watch_url} target="_blank" rel="noopener noreferrer">
-      <span>
-        {event.company ? `${event.company} ${event.watch_label}` : event.watch_label}
-        {event.watch_at && (
-          <small>
-            {watchName(event)} {shortDateTime(event.watch_at)}
-          </small>
-        )}
-      </span>
+    <a className="article-link" href={event.watch_url} target="_blank" rel="noopener noreferrer">
+      {event.company ? `${event.company} ${event.watch_label}` : event.watch_label}
+      {event.watch_at && ` · ${called ? "" : `${name} `}${shortDateTime(event.watch_at)}`}
       <Icon name="external" />
     </a>
   );
@@ -182,67 +178,70 @@ function nextWatch(now: number): string {
   return tomorrow ? `내일 ${label}` : label;
 }
 
-/** 다음 일정 한 건을 크게, 그다음 세 건은 작게 */
-function NextEvent({ events, now }: { events: MarketEvent[]; now: number }) {
-  const [first, ...rest] = events;
-  if (!first) {
-    return (
-      <section className="panel next-event">
-        <Kicker icon="calendar">다음 일정</Kicker>
-        <p className="empty-note">앞으로 120일 안에 잡힌 일정이 없어요.</p>
-      </section>
-    );
-  }
-  const days = daysUntil(first.date, new Date(now));
-  const clock = clockOf(first, now);
+/** 다음 일정 한 줄: D-day·날짜 / 제목 / 설명 / 링크. 긴급 이슈 한 줄(AlertItem)과 같은 짜임 */
+function NextEventItem({
+  event,
+  now,
+  remind,
+}: {
+  event: MarketEvent;
+  now: number;
+  remind: boolean;
+}) {
+  const days = daysUntil(event.date, new Date(now));
+  const note = [event.note, remind && reminderText(event.date, days)].filter(Boolean).join(" · ");
   return (
-    <section className="panel next-event" aria-labelledby="next-event-title">
-      <Kicker icon="calendar">다음 일정</Kicker>
-      <div className="next-main">
-        <span className={days <= 1 ? "next-dday is-soon" : "next-dday"}>{dDayLabel(days)}</span>
-        <div>
-          <p className="next-when">
-            {shortDate(first.date)}
-            {first.time_label && ` · ${first.time_label}`}
-          </p>
-          <h2 id="next-event-title">
-            <span className={`kind-tag ${isRate(first) ? "is-rate" : ""}`}>
-              {KIND_LABEL[first.kind]}
-            </span>
-            {first.title}
-          </h2>
-          <p className="next-note">
-            {first.note && `${first.note} · `}
-            {reminderText(first.date, days)}
-          </p>
-          {(clock || first.watch_url) && (
-            <div className="next-watch">
-              {clock && <Countdown event={first} />}
-              {first.watch_url && <WatchLink event={first} />}
-            </div>
-          )}
-        </div>
-      </div>
-      {rest.length > 0 && (
-        <div className="next-after">
-          <p>그다음</p>
-          <ul>
-            {rest.slice(0, 3).map((event) => {
-              const { month, day } = dateParts(event.date);
-              return (
-                <li key={event.key}>
-                  <b>
-                    {month}/{day} · {dDayLabel(daysUntil(event.date, new Date(now)))}
-                  </b>
-                  <span>
-                    {shortName(event)}
-                    {event.kind === "earnings" ? " 실적" : ""}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+    <li>
+      <p className="alert-meta">
+        <span className={`category next-dday${days <= 1 ? " is-soon" : ""}`}>
+          {dDayLabel(days)}
+        </span>
+        <span>
+          {[shortDate(event.date), KIND_LABEL[event.kind], event.time_label]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      </p>
+      <h3>{event.title}</h3>
+      {note && <p className="alert-why">{note}</p>}
+      {clockOf(event, now) && (
+        <p className="next-clock">
+          <Countdown event={event} />
+        </p>
+      )}
+      {event.watch_url && <WatchLink event={event} />}
+    </li>
+  );
+}
+
+// 처음에 보여 줄 일정 수. 네 건이면 옆 칸(긴급 이슈 세 건 + 알림 기준)과 높이가 비슷하다
+const NEXT_SHOWN = 4;
+
+/** 다음 일정: 가까운 순서로 위에서부터 쌓는다. 알림 시각은 가장 가까운 일정에만 적는다 */
+function NextEvents({ events, now }: { events: MarketEvent[]; now: number }) {
+  const [all, setAll] = useState(false);
+  return (
+    <section className="panel" aria-labelledby="next-event-title">
+      <h2 className="kicker" id="next-event-title">
+        <Icon name="calendar" />
+        다음 일정
+        <span className="kicker-note">앞으로 120일 {events.length}건</span>
+      </h2>
+      {events.length === 0 ? (
+        <p className="empty-note">앞으로 120일 안에 잡힌 일정이 없어요.</p>
+      ) : (
+        <ol className="alert-list next-list">
+          {(all ? events : events.slice(0, NEXT_SHOWN)).map((event, i) => (
+            <NextEventItem key={event.key} event={event} now={now} remind={i === 0} />
+          ))}
+        </ol>
+      )}
+      {events.length > NEXT_SHOWN && (
+        <button type="button" className="link-button" onClick={() => setAll((v) => !v)}>
+          {all
+            ? `가까운 ${NEXT_SHOWN}건만 보기`
+            : `다음 일정 ${events.length - NEXT_SHOWN}건 더 보기`}
+        </button>
       )}
     </section>
   );
@@ -568,17 +567,17 @@ export function IssuesPage() {
       </header>
       <div className="issues-top">
         {state.status === "loading" && (
-          <section className="panel next-event" aria-hidden="true">
+          <section className="panel" aria-hidden="true">
             <Bone w={90} h={18} style={{ marginBottom: 14 }} />
-            <Bone h={92} onPanel />
+            <ListSkeleton rows={NEXT_SHOWN} />
           </section>
         )}
         {state.status === "error" && (
-          <section className="panel next-event">
+          <section className="panel">
             <InlineError text="일정을 불러오지 못했어요." onRetry={state.reload} />
           </section>
         )}
-        {state.status === "ready" && <NextEvent events={events} now={now} />}
+        {state.status === "ready" && <NextEvents events={events} now={now} />}
         <Alerts now={now} />
       </div>
       {state.status === "loading" && <ListSkeleton rows={4} label="일정을 불러오는 중" />}
