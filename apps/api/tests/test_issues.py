@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
+import mongomock
 import pytest
 
 from morning_brief import issues, store
@@ -14,6 +15,12 @@ from morning_brief.collect.news import Article
 from morning_brief.config import KST
 
 NOW = datetime(2026, 12, 8, 8, 0, tzinfo=KST)
+
+
+@pytest.fixture(autouse=True)
+def _ttl_clock(monkeypatch):
+    """가짜 DB 의 만료(TTL) 시계를 NOW 에 맞춘다. 실제 시계로 두면 며칠 뒤 watch_seen 이 저장하자마자 지워진다."""
+    monkeypatch.setattr(mongomock, "utcnow", lambda: NOW.astimezone(UTC).replace(tzinfo=None))
 
 
 def test_FOMC_발표_시각을_한국_시간으로_바꾼다():
